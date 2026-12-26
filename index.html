@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v2.7)</title>
+    <title>متابعة وثائق العمالة (v2.8)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <script>
@@ -57,7 +57,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v2.7</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v2.8</span>
                     </div>
                     <p class="text-xs text-navy-100">عقد أجير (20 ر.س، بحد أقصى 180 يوماً) • الإقامة (90 يوماً هجرياً) • بطاقة سكيكو (57.5 ر.س) • عامل مشارك</p>
                 </div>
@@ -2333,26 +2333,9 @@ function formatSheetDate(val) {
                 baseDate.setHours(0, 0, 0, 0);
             }
 
-            const hijriParts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-                day: 'numeric',
-                month: 'numeric',
-                year: 'numeric'
-            }).formatToParts(baseDate);
-
-            let hYear = 1448;
-            let hMonth = 1;
-            let hDay = 1;
-            hijriParts.forEach(p => {
-                if (p.type === 'year') hYear = Number(p.value);
-                if (p.type === 'month') hMonth = Number(p.value);
-                if (p.type === 'day') hDay = Number(p.value);
-            });
-
-            const approxHijriDays = Math.round((hYear - 1) * 354.367056) + Math.round((hMonth - 1) * 29.530588) + hDay;
-            const targetHijriDays = approxHijriDays + Number(hijriDaysToAdd || 90);
-            const hijriEpochGregorianMs = Date.UTC(622, 6, 16);
-            const targetGregorian = new Date(hijriEpochGregorianMs + targetHijriDays * 86400000);
-            return formatDateToISO(targetGregorian);
+            // اليوم الهجري يساوي اليوم الميلادي في الطول، فتُضاف الأيام مباشرة
+            baseDate.setDate(baseDate.getDate() + Number(hijriDaysToAdd || 90));
+            return formatDateToISO(baseDate);
         }
 
         function extendIqamaQuarter(id) {
@@ -2776,6 +2759,26 @@ function formatSheetDate(val) {
             return 'ignore';
         }
 
+        // تحويل نص حالة البطاقة في الملف المستورد إلى حالة يعرفها البرنامج، أو '' إن لم تُعرف
+        function parseCardStatus(val) {
+            const text = String(val ?? '').toLowerCase()
+                .replace(/[\u064B-\u0652\u0640]/g, '')
+                .replace(/[أإآ]/g, 'ا')
+                .trim();
+            if (['active', 'pulled', 'delivered', 'request_raised'].includes(text)) return text;
+            if (text === 'issued') return 'active';
+            const words = text.split(/[^\u0621-\u064A]+/).filter(Boolean);
+            const has = (...list) => list.some(item => words.includes(item));
+            // النفي والانتظار لا يدلان على أن الخطوة تمت
+            if (has('لم', 'لن', 'لا', 'غير', 'ليس', 'ليست', 'دون', 'بدون', 'قيد', 'انتظار', 'بانتظار', 'التالية')) return '';
+            const found = [];
+            if (has('سحب', 'سحبت', 'السحب', 'مسحوب', 'مسحوبة')) found.push('pulled');
+            if (has('سلم', 'سلمت', 'تسليم', 'التسليم', 'مسلم', 'مسلمة')) found.push('delivered');
+            if (has('رفع', 'رفعت', 'الرفع', 'مرفوع', 'مرفوعة')) found.push('request_raised');
+            if (has('نشط', 'نشطة', 'مستمر', 'مستمرة', 'صدر', 'صدرت')) found.push('active');
+            return found.length === 1 ? found[0] : '';
+        }
+
         function handleSmartFileUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -3106,6 +3109,7 @@ function formatSheetDate(val) {
 
             let updatedCount = 0;
             let addedCount = 0;
+            let unknownStatusCount = 0;
 
             smartRows.forEach((row, i) => {
                 const m = buildMappedRecordFromRow(row);
@@ -3116,6 +3120,8 @@ function formatSheetDate(val) {
                 const parsedIqamaEnd = normalizeDateValue(m.iqamaEnd);
                 const parsedAjeerEnd = normalizeDateValue(m.ajeerEnd);
                 const parsedSecCoEnd = normalizeDateValue(m.secCoEnd);
+                const importedStatus = parseCardStatus(m.cardStatus);
+                const isUnknownStatus = !!m.cardStatus && !importedStatus;
 
                 if (existingIdx >= 0) {
                     const old = workers[existingIdx];
@@ -3133,7 +3139,7 @@ function formatSheetDate(val) {
                         name: m.name || old.name,
                         empId: m.empId || old.empId,
                         bloodType: m.bloodType || old.bloodType || '',
-                        cardStatus: isExt ? 'active' : (m.cardStatus || old.cardStatus || 'active'),
+                        cardStatus: isExt ? 'active' : (importedStatus || old.cardStatus || 'active'),
                         serialLetter: m.serialLetter ? m.serialLetter.toUpperCase() : old.serialLetter,
                         sponsorship: nextSponsorship,
                         role: isAdmin ? 'admin' : 'worker',
@@ -3144,6 +3150,7 @@ function formatSheetDate(val) {
                         notes: m.notes || old.notes
                     };
                     updatedCount++;
+                    if (isUnknownStatus && !isExt) unknownStatusCount++;
                 } else if (mode === 'merge_and_add' && m.name) {
                     const key = `${iqama}_${i}`;
                     if (smartNewRecordSelections[key] === false) return;
@@ -3163,7 +3170,7 @@ function formatSheetDate(val) {
                         iqama,
                         empId: m.empId || '',
                         bloodType: m.bloodType || '',
-                        cardStatus: isExt ? 'active' : (m.cardStatus || 'active'),
+                        cardStatus: isExt ? 'active' : (importedStatus || 'active'),
                         role: isAdmin ? 'admin' : 'worker',
                         sponsorship,
                         firstIssue: !!isFirst,
@@ -3174,6 +3181,7 @@ function formatSheetDate(val) {
                         notes: m.notes || ''
                     });
                     addedCount++;
+                    if (isUnknownStatus && !isExt) unknownStatusCount++;
                 }
             });
 
@@ -3182,10 +3190,13 @@ function formatSheetDate(val) {
             renderApp();
             closeSmartMapperModal();
 
+            const statusNote = unknownStatusCount > 0
+                ? ` — تعذّر التعرف على حالة البطاقة في بعض السجلات (العدد: ${unknownStatusCount})، فلم تتغيّر حالتها`
+                : '';
             if (mode === 'update_existing_only') {
-                showToast(`تمت المطابقة برقم الإقامة بنجاح (عدد العمال المحدَّثة بياناتهم: ${updatedCount})`);
+                showToast(`تمت المطابقة برقم الإقامة بنجاح (عدد العمال المحدَّثة بياناتهم: ${updatedCount})${statusNote}`);
             } else {
-                showToast(`تم الاستيراد بنجاح (المحدَّثون: ${updatedCount}، والمضافون: ${addedCount})`);
+                showToast(`تم الاستيراد بنجاح (المحدَّثون: ${updatedCount}، والمضافون: ${addedCount})${statusNote}`);
             }
         }
 
