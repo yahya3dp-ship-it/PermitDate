@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v2.6)</title>
+    <title>متابعة وثائق العمالة (v2.7)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <script>
@@ -13,6 +13,17 @@
                     extend: {
                         fontFamily: {
                             sans: ['Cairo', 'Inter', 'sans-serif']
+                        },
+                        // ألوان الهوية: الكحلي #214165 والأخضر #4E8866 (و#3F7254 تحت النص الأبيض)
+                        colors: {
+                            navy: {
+                                50: '#eff3f8', 100: '#dfe7f0', 200: '#c2d0e0', 300: '#97aec8', 400: '#6485a9', 500: '#3d6089',
+                                600: '#214165', 700: '#1b3654', 800: '#1a3350', 900: '#142841', 950: '#0e1d30'
+                            },
+                            brand: {
+                                50: '#f0f6f2', 100: '#dceae1', 200: '#bcd6c7', 300: '#93bda4', 400: '#6ba385', 500: '#4e8866',
+                                600: '#3f7254', 700: '#335d44', 800: '#284a36', 900: '#1f3a2a', 950: '#15281d'
+                            }
                         }
                     }
                 }
@@ -25,52 +36,54 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <style>
         body { font-family: 'Cairo', sans-serif; }
+        input { accent-color: #214165; }
+        :focus-visible { outline: 3px solid #4e8866 !important; outline-offset: 1px; }
+        header :focus-visible { outline-color: #fff !important; }
         ::-webkit-scrollbar { width: 7px; height: 7px; }
         ::-webkit-scrollbar-track { background: #f1f5f9; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
-        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        ::-webkit-scrollbar-thumb { background: #97aec8; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #214165; }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+<body class="bg-navy-50 text-slate-800 min-h-screen flex flex-col">
 
     <!-- الشريط العلوي -->
-    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <header class="bg-navy-600 border-b-4 border-brand-500 text-white shadow-md sticky top-0 z-30">
         <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400 text-lg">
+                <div class="w-10 h-10 rounded-xl bg-white/10 border border-white/25 flex items-center justify-center text-white text-lg">
                     <i class="fa-solid fa-bolt"></i>
                 </div>
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-mono text-amber-400">v2.6</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v2.7</span>
                     </div>
-                    <p class="text-xs text-slate-300">عقد أجير (20 ر.س / أقصى 180 يوم) • الإقامة (90 يوم هجري) • كرت سكيكو (57.5 ر.س) • عامل مشارك</p>
+                    <p class="text-xs text-navy-100">عقد أجير (20 ر.س، بحد أقصى 180 يوماً) • الإقامة (90 يوماً هجرياً) • بطاقة سكيكو (57.5 ر.س) • عامل مشارك</p>
                 </div>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <!-- إعداد الحد الأدنى لصلاحية الكرت -->
-                <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs">
-                    <span class="text-slate-300">الحد الأدنى للكرت:</span>
-                    <input type="number" id="minDaysInput" min="1" max="180" value="30" onchange="updateMinDays(this.value)" class="w-12 bg-slate-900 border border-slate-600 rounded-lg px-1.5 py-0.5 text-center font-bold text-amber-400 focus:outline-none" />
-                    <span class="text-slate-400">يوم</span>
+                <!-- إعداد الحد الأدنى لصلاحية البطاقة -->
+                <div class="flex items-center gap-1.5 bg-white/10 border border-white/25 rounded-xl px-2.5 py-1.5 text-xs" title="أقل مدة صلاحية بالأيام تستحق معها البطاقة التجديد">
+                    <span class="text-navy-100">الحد الأدنى للبطاقة (أيام):</span>
+                    <input type="number" id="minDaysInput" min="1" max="180" value="30" onchange="updateMinDays(this.value)" class="w-12 bg-white border border-white/25 rounded-lg px-1.5 py-0.5 text-center font-bold text-navy-600 focus:outline-none" />
                 </div>
 
                 <!-- إعداد بداية التسلسل المجمع -->
-                <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs" title="الرقم الذي يبدأ منه التسلسل المجمع">
-                    <span class="text-slate-300">بداية التسلسل:</span>
-                    <input type="number" id="serialStartInput" min="1" value="1001" onchange="updateSerialStart(this.value)" class="w-16 bg-slate-900 border border-slate-600 rounded-lg px-1.5 py-0.5 text-center font-bold text-cyan-400 focus:outline-none" />
+                <div class="flex items-center gap-1.5 bg-white/10 border border-white/25 rounded-xl px-2.5 py-1.5 text-xs" title="الرقم الذي يبدأ منه التسلسل المجمع">
+                    <span class="text-navy-100">بداية التسلسل:</span>
+                    <input type="number" id="serialStartInput" min="1" value="1001" onchange="updateSerialStart(this.value)" class="w-16 bg-white border border-white/25 rounded-lg px-1.5 py-0.5 text-center font-bold text-navy-600 focus:outline-none" />
                 </div>
 
                 <!-- رابط مجلد Google Drive الرئيسي -->
-                <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs" title="رابط المجلد الرئيسي على Google Drive (اختياري)">
-                    <i class="fa-brands fa-google-drive text-emerald-400"></i>
-                    <input type="url" id="driveMasterInput" placeholder="رابط مجلد Drive الرئيسي..." onchange="updateDriveMaster(this.value)" class="w-32 sm:w-40 bg-slate-900 border border-slate-600 rounded-lg px-2 py-0.5 text-slate-200 placeholder-slate-500 focus:outline-none" />
+                <div class="flex items-center gap-1.5 bg-white/10 border border-white/25 rounded-xl px-2.5 py-1.5 text-xs" title="رابط المجلد الرئيسي على Google Drive (اختياري)">
+                    <i class="fa-brands fa-google-drive text-white"></i>
+                    <input type="url" id="driveMasterInput" placeholder="رابط مجلد Drive الرئيسي..." onchange="updateDriveMaster(this.value)" class="w-32 sm:w-40 bg-white border border-white/25 rounded-lg px-2 py-0.5 text-navy-600 placeholder-slate-500 focus:outline-none" />
                 </div>
 
 
-                <button type="button" id="mainAddWorkerBtn" onclick="openModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+                <button type="button" id="mainAddWorkerBtn" onclick="openModal()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 border border-white/25 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition cursor-pointer">
                     <i class="fa-solid fa-plus"></i>
                     <span>إضافة عامل</span>
                 </button>
@@ -78,17 +91,17 @@
         </div>
 
         <!-- شريط التنقل بين الصفحات -->
-        <div class="bg-slate-950/90 border-t border-slate-800">
+        <div class="bg-navy-700">
             <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center gap-2">
-                <button type="button" id="tabBtnMain" onclick="switchPageTab('main')" class="px-4 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-xs cursor-pointer transition">
+                <button type="button" id="tabBtnMain" onclick="switchPageTab('main')" class="px-4 py-1.5 rounded-xl bg-white text-navy-600 text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-xs cursor-pointer transition">
                     <i class="fa-solid fa-id-card-clip"></i>
                     <span>العمالة الأساسية (سكيكو وأجير)</span>
-                    <span id="tabCountMain" class="px-2 py-0.5 rounded-full bg-slate-900/20 text-[11px] font-mono">0</span>
+                    <span id="tabCountMain" class="px-2 py-0.5 rounded-full bg-slate-500/25 text-[11px] font-mono">0</span>
                 </button>
-                <button type="button" id="tabBtnShared" onclick="switchPageTab('shared')" class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition">
-                    <i class="fa-solid fa-people-arrows text-teal-400"></i>
+                <button type="button" id="tabBtnShared" onclick="switchPageTab('shared')" class="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition">
+                    <i class="fa-solid fa-people-arrows"></i>
                     <span>عامل مشارك</span>
-                    <span id="tabCountShared" class="px-2 py-0.5 rounded-full bg-slate-900 text-teal-300 text-[11px] font-mono">0</span>
+                    <span id="tabCountShared" class="px-2 py-0.5 rounded-full bg-slate-500/25 text-[11px] font-mono">0</span>
                 </button>
             </div>
         </div>
@@ -101,64 +114,64 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
             <!-- الفرز والبحث -->
             <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
-                <select id="sortSelect" onchange="updateSortOrder(this.value)" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-bold text-slate-700 focus:border-amber-500 focus:outline-none cursor-pointer" title="ترتيب الجدول">
+                <select id="sortSelect" onchange="updateSortOrder(this.value)" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-bold text-slate-700 focus:border-navy-600 focus:outline-none cursor-pointer" title="ترتيب الجدول">
                     <option value="iqama_asc">ترتيب: أولوية الإقامة (الأقل فالأكثر)</option>
                     <option value="iqama_desc">ترتيب: الإقامة (الأكثر فالأقل)</option>
-                    <option value="card_asc">ترتيب: كرت سكيكو (الأقرب انتهاءً)</option>
+                    <option value="card_asc">ترتيب: بطاقة سكيكو (الأقرب انتهاءً)</option>
                     <option value="ajeer_asc">ترتيب: عقد أجير (الأقرب انتهاءً)</option>
                     <option value="serial_asc">ترتيب: التسلسل المجمع</option>
                 </select>
 
                 <div class="relative flex-1 min-w-[210px]">
                     <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                    <input type="text" id="searchInput" oninput="renderApp()" placeholder="ابحث بالاسم، رقم الإقامة، الرقم الوظيفي، فصيلة الدم، التسلسل..." class="w-full pr-10 pl-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-amber-500 focus:outline-none text-sm" />
+                    <input type="text" id="searchInput" oninput="renderApp()" placeholder="ابحث بالاسم، رقم الإقامة، الرقم الوظيفي، فصيلة الدم، التسلسل..." class="w-full pr-10 pl-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-navy-600 focus:outline-none text-sm" />
                 </div>
             </div>
 
             <!-- أزرار التصدير والاستيراد والربط السحابي -->
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="cleanDuplicatesNow(true)" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer" title="دمج وإزالة أي سجلات مكررة بنفس رقم الإقامة وتحديث Google Sheets">
+                <button type="button" onclick="cleanDuplicatesNow(true)" class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer" title="دمج وإزالة أي سجلات مكررة برقم الإقامة نفسه وتحديث Google Sheets">
                     <i class="fa-solid fa-broom"></i>
                     <span>إزالة التكرارات</span>
                 </button>
 
-                <button type="button" onclick="exportEligibleRenewalsCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer" title="تصدير قائمة من لديهم مدة كافية في الإقامة وأجير">
+                <button type="button" onclick="exportEligibleRenewalsCSV()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer" title="تصدير قائمة من لديهم مدة كافية في الإقامة وأجير">
                     <i class="fa-solid fa-file-excel"></i>
                     <span>تصدير تجديد البطاقات</span>
                 </button>
 
-                <button type="button" onclick="openPeriodicReportModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer" title="تقرير تجديد الإقامات وأجير مع حساب التوفير المتوقع">
+                <button type="button" onclick="openPeriodicReportModal()" class="px-3.5 py-2 rounded-xl bg-navy-600 hover:bg-navy-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer" title="تقرير تجديد الإقامات وأجير مع حساب التوفير المتوقع">
                     <i class="fa-solid fa-file-contract"></i>
                     <span>تقرير تجديد الإقامات</span>
                 </button>
 
-                <label class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition" title="استيراد ومطابقة ذكية من أي ملف Excel أو CSV حتى لو اختلفت أسماء الأعمدة">
-                    <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i>
+                <label class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition" title="استيراد ومطابقة ذكية من أي ملف Excel أو CSV حتى لو اختلفت أسماء الأعمدة">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
                     <span>استيراد ومطابقة ذكية (Excel/CSV)</span>
                     <input type="file" id="csvUploadInput" accept=".xlsx,.xls,.csv,.txt" onchange="handleSmartFileUpload(event)" class="hidden" />
                 </label>
 
-                <button type="button" onclick="downloadSampleCSV()" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-blue-200 transition cursor-pointer" title="تحميل ملف نموذج تجريبي">
-                    <i class="fa-solid fa-download text-blue-600"></i>
+                <button type="button" onclick="downloadSampleCSV()" class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer" title="تحميل ملف نموذج تجريبي">
+                    <i class="fa-solid fa-download"></i>
                     <span>نموذج</span>
                 </button>
 
-                <button type="button" onclick="openSheetsSyncModal()" id="sheetsSyncBtn" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer" title="إعداد ومزامنة قاعدة البيانات مع Google Sheets">
+                <button type="button" onclick="openSheetsSyncModal()" id="sheetsSyncBtn" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer" title="إعداد ومزامنة قاعدة البيانات مع Google Sheets">
                     <i class="fa-solid fa-cloud-arrow-up"></i>
                     <span id="sheetsSyncBtnLabel">ربط Google Sheets</span>
                 </button>
 
-                <button type="button" onclick="syncFromGoogleSheets(true)" id="manualSyncNowBtn" class="hidden px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-emerald-200 transition cursor-pointer" title="تحديث البيانات الآن من Google Sheets">
+                <button type="button" onclick="syncFromGoogleSheets(true)" id="manualSyncNowBtn" class="hidden px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-brand-200 transition cursor-pointer" title="تحديث البيانات الآن من Google Sheets">
                     <i class="fa-solid fa-rotate"></i>
                     <span>مزامنة الآن</span>
                 </button>
 
-                <button type="button" onclick="exportBackupJSON()" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-indigo-200 transition cursor-pointer" title="حفظ نسخة احتياطية كاملة على جهازك">
+                <button type="button" onclick="exportBackupJSON()" class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer" title="حفظ نسخة احتياطية كاملة على جهازك">
                     <i class="fa-solid fa-floppy-disk"></i>
                     <span>نسخة احتياطية</span>
                 </button>
 
-                <label class="px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-purple-200 cursor-pointer transition" title="استعادة بيانات من ملف JSON">
+                <label class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition" title="استعادة بيانات من ملف JSON">
                     <i class="fa-solid fa-rotate-left"></i>
                     <span>استعادة</span>
                     <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
@@ -173,66 +186,66 @@
                 <div id="statTotal" class="text-2xl font-extrabold text-slate-800 mt-1">0</div>
             </div>
             <div onclick="setFilter('pull_card')" class="bg-rose-50 p-3.5 rounded-2xl border border-rose-200 shadow-xs cursor-pointer hover:border-rose-400 transition">
-                <div class="text-xs text-rose-700 font-bold">🚨 سحب كرت (≤7 أيام)</div>
+                <div class="text-xs text-rose-700 font-bold">🚨 سحب البطاقة (≤ 7 أيام)</div>
                 <div id="statPull" class="text-2xl font-extrabold text-rose-700 mt-1">0</div>
             </div>
             <div onclick="setFilter('card_pulled_status')" class="bg-orange-50 p-3.5 rounded-2xl border border-orange-200 shadow-xs cursor-pointer hover:border-orange-400 transition">
-                <div class="text-xs text-orange-800 font-bold">📤 سُحب الكرت</div>
+                <div class="text-xs text-orange-800 font-bold">📤 سُحبت البطاقة</div>
                 <div id="statPulledStatus" class="text-2xl font-extrabold text-orange-800 mt-1">0</div>
             </div>
-            <div onclick="setFilter('request_raised_status')" class="bg-sky-50 p-3.5 rounded-2xl border border-sky-200 shadow-xs cursor-pointer hover:border-sky-400 transition">
-                <div class="text-xs text-sky-800 font-bold">📨 رُفع الطلب</div>
-                <div id="statRaisedStatus" class="text-2xl font-extrabold text-sky-800 mt-1">0</div>
+            <div onclick="setFilter('request_raised_status')" class="bg-navy-50 p-3.5 rounded-2xl border border-navy-200 shadow-xs cursor-pointer hover:border-navy-400 transition">
+                <div class="text-xs text-navy-800 font-bold">📨 رُفع الطلب</div>
+                <div id="statRaisedStatus" class="text-2xl font-extrabold text-navy-800 mt-1">0</div>
             </div>
-            <div onclick="setFilter('ready_renew')" class="bg-emerald-50 p-3.5 rounded-2xl border border-emerald-200 shadow-xs cursor-pointer hover:border-emerald-400 transition">
-                <div class="text-xs text-emerald-700 font-bold">✅ جاهز للتجديد</div>
+            <div onclick="setFilter('ready_renew')" class="bg-brand-50 p-3.5 rounded-2xl border border-brand-200 shadow-xs cursor-pointer hover:border-brand-400 transition">
+                <div class="text-xs text-brand-700 font-bold">✅ جاهز للتجديد</div>
                 <div class="flex items-baseline justify-between mt-1">
-                    <span id="statReady" class="text-2xl font-extrabold text-emerald-700">0</span>
-                    <span id="statReadyCost" class="text-xs font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-lg">0 ر.س</span>
+                    <span id="statReady" class="text-2xl font-extrabold text-brand-700">0</span>
+                    <span id="statReadyCost" class="text-xs font-bold text-brand-800 bg-brand-100 px-2 py-0.5 rounded-lg">0 ر.س</span>
                 </div>
             </div>
             <div onclick="setFilter('ajeer_upgrade_needed')" class="bg-amber-50 p-3.5 rounded-2xl border border-amber-300 shadow-xs cursor-pointer hover:border-amber-500 transition">
                 <div class="text-xs text-amber-900 font-bold">📄 تجديد أجير (20 ر.س)</div>
                 <div id="statAjeerUpgrade" class="text-2xl font-extrabold text-amber-800 mt-1">0</div>
             </div>
-            <div onclick="setFilter('external')" class="bg-violet-50 p-3.5 rounded-2xl border border-violet-200 shadow-xs cursor-pointer hover:border-violet-400 transition">
-                <div class="text-xs text-violet-700 font-bold">🏢 استثناء الكفالة الخارجية</div>
-                <div id="statExternal" class="text-2xl font-extrabold text-violet-700 mt-1">0</div>
+            <div onclick="setFilter('external')" class="bg-navy-50 p-3.5 rounded-2xl border border-navy-200 shadow-xs cursor-pointer hover:border-navy-400 transition">
+                <div class="text-xs text-navy-700 font-bold">🏢 استثناء الكفالة الخارجية</div>
+                <div id="statExternal" class="text-2xl font-extrabold text-navy-700 mt-1">0</div>
             </div>
             <div onclick="setFilter('missing_dates')" class="bg-slate-100 p-3.5 rounded-2xl border border-slate-300 shadow-xs cursor-pointer hover:border-slate-500 transition">
-                <div class="text-xs text-slate-700 font-bold">❓ بيانات أجير/كرت ناقصة</div>
+                <div class="text-xs text-slate-700 font-bold">❓ بيانات أجير أو البطاقة ناقصة</div>
                 <div id="statMissing" class="text-2xl font-extrabold text-slate-800 mt-1">0</div>
             </div>
         </div>
 
-        <!-- أزرار الفلترة (متعددة الاختيار) -->
+        <!-- أزرار التصفية (متعددة الاختيار) -->
         <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span class="font-extrabold text-slate-700 flex items-center gap-1.5">
-                    <i class="fa-solid fa-filter text-amber-600"></i>
-                    <span>فلاتر العرض (يمكنك تحديد أكثر من فلتر في نفس الوقت):</span>
+                    <i class="fa-solid fa-filter text-brand-600"></i>
+                    <span>تصفية العرض (يمكنك تحديد أكثر من خيار في الوقت نفسه):</span>
                 </span>
                 <div class="flex items-center gap-2">
                     <span id="activeFiltersSummary" class="text-[11px] font-bold text-slate-500">المعروض: الكل</span>
                     <button type="button" id="clearFiltersBtn" onclick="clearAllFilters()" class="hidden px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold cursor-pointer">
-                        <i class="fa-solid fa-xmark ml-1"></i>مسح الفلاتر
+                        <i class="fa-solid fa-xmark ml-1"></i>إلغاء التصفية
                     </button>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2" id="filterBar">
-                <button type="button" data-filter="all" onclick="toggleFilter('all')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-white cursor-pointer">الكل</button>
-                <button type="button" data-filter="pull_card" onclick="toggleFilter('pull_card')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🚨 سحب الكرت قبل الغرامة (≤ 7 أيام)</button>
-                <button type="button" data-filter="card_pulled_status" onclick="toggleFilter('card_pulled_status')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">📤 سُحب الكرت</button>
-                <button type="button" data-filter="card_delivered_status" onclick="toggleFilter('card_delivered_status')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🤝 سُلم الكرت</button>
+                <button type="button" data-filter="all" onclick="toggleFilter('all')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-navy-600 text-white cursor-pointer">الكل</button>
+                <button type="button" data-filter="pull_card" onclick="toggleFilter('pull_card')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🚨 سحب البطاقة قبل الغرامة (≤ 7 أيام)</button>
+                <button type="button" data-filter="card_pulled_status" onclick="toggleFilter('card_pulled_status')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">📤 سُحبت البطاقة</button>
+                <button type="button" data-filter="card_delivered_status" onclick="toggleFilter('card_delivered_status')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🤝 سُلّمت البطاقة</button>
                 <button type="button" data-filter="request_raised_status" onclick="toggleFilter('request_raised_status')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">📨 رُفع الطلب</button>
                 <button type="button" data-filter="ajeer_upgrade_needed" onclick="toggleFilter('ajeer_upgrade_needed')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">📄 إصدار عقد أجير جديد (إقامة أطول من أجير)</button>
-                <button type="button" data-filter="card_alert" onclick="toggleFilter('card_alert')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">⚡ تنبيه الكرت (≤ 21 يوم)</button>
-                <button type="button" data-filter="iqama_alert" onclick="toggleFilter('iqama_alert')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🪪 تنبيه الإقامة (≤ 30 يوم)</button>
-                <button type="button" data-filter="ready_renew" onclick="toggleFilter('ready_renew')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">✅ جاهز للتجديد (57.5 ريال)</button>
+                <button type="button" data-filter="card_alert" onclick="toggleFilter('card_alert')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">⚡ تنبيه البطاقة (≤ 21 يوماً)</button>
+                <button type="button" data-filter="iqama_alert" onclick="toggleFilter('iqama_alert')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🪪 تنبيه الإقامة (≤ 30 يوماً)</button>
+                <button type="button" data-filter="ready_renew" onclick="toggleFilter('ready_renew')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">✅ جاهز للتجديد (57.5 ر.س)</button>
                 <button type="button" data-filter="first_issue" onclick="toggleFilter('first_issue')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🆕 إصدار لأول مرة</button>
-                <button type="button" data-filter="renew_iqama_first" onclick="toggleFilter('renew_iqama_first')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">⏳ جدد الإقامة/أجير أولاً</button>
+                <button type="button" data-filter="renew_iqama_first" onclick="toggleFilter('renew_iqama_first')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">⏳ تجديد الإقامة أو عقد أجير أولاً</button>
                 <button type="button" data-filter="external" onclick="toggleFilter('external')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🏢 استثناء الكفالة الخارجية</button>
-                <button type="button" data-filter="missing_dates" onclick="toggleFilter('missing_dates')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">❓ بيانات أجير/كرت ناقصة</button>
+                <button type="button" data-filter="missing_dates" onclick="toggleFilter('missing_dates')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">❓ بيانات أجير أو البطاقة ناقصة</button>
             </div>
         </div>
 
@@ -245,14 +258,14 @@
                             <th class="py-3 px-3">التسلسل المجمع</th>
                             <th class="py-3 px-3">الموظف / العامل</th>
                             <th class="py-3 px-3">الكفالة والنوع والفصيلة</th>
-                            <th class="py-3 px-3 cursor-pointer hover:text-amber-700 select-none" onclick="toggleIqamaSort()" title="اضغط للتبديل بين الأقصر والأطول">
-                                نهاية الإقامة (90 يوم هجري)
-                                <i id="iqamaSortIcon" class="fa-solid fa-arrow-up-short-wide text-amber-600 mr-1"></i>
+                            <th class="py-3 px-3 cursor-pointer hover:text-navy-600 select-none" onclick="toggleIqamaSort()" title="اضغط للتبديل بين الأقصر والأطول">
+                                نهاية الإقامة (90 يوماً هجرياً)
+                                <i id="iqamaSortIcon" class="fa-solid fa-arrow-up-short-wide text-navy-600 mr-1"></i>
                             </th>
                             <th class="py-3 px-3">نهاية عقد أجير</th>
-                            <th class="py-3 px-3">نهاية كرت سكيكو</th>
+                            <th class="py-3 px-3">نهاية بطاقة سكيكو</th>
                             <th class="py-3 px-3">التوصية والإجراء</th>
-                            <th class="py-3 px-3 text-center">Google Drive & إجراءات</th>
+                            <th class="py-3 px-3 text-center">Google Drive والإجراءات</th>
                         </tr>
                     </thead>
                     <tbody id="workersTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
@@ -260,29 +273,29 @@
             </div>
             <div id="emptyState" class="hidden py-12 text-center text-slate-400">
                 <i class="fa-regular fa-folder-open text-4xl mb-2"></i>
-                <p class="font-bold text-slate-600">لا توجد سجلات مطابقة للبحث أو الفلتر الحالي</p>
+                <p class="font-bold text-slate-600">لا توجد سجلات مطابقة للبحث أو التصفية الحالية</p>
             </div>
         </div>
     </main>
 
     <!-- الصفحة الثانية: صفحة عامل مشارك -->
     <section id="sharedWorkersPage" class="hidden max-w-7xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
-        <div class="bg-gradient-to-l from-teal-900 to-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="bg-gradient-to-l from-brand-700 to-navy-600 text-white rounded-2xl p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <div class="w-11 h-11 rounded-2xl bg-teal-500/20 border border-teal-400/40 flex items-center justify-center text-teal-300 text-xl">
+                <div class="w-11 h-11 rounded-2xl bg-white/10 border border-white/25 flex items-center justify-center text-white text-xl">
                     <i class="fa-solid fa-people-arrows"></i>
                 </div>
                 <div>
                     <h2 class="text-base sm:text-lg font-extrabold">إدارة وتتبع العمالة المشاركة (عامل مشارك • مستلم • مصدر ومستلم)</h2>
-                    <p class="text-xs text-teal-100">متابعة التأهيل والدورات المطلوبة (السلامة، الحريق، الإسعافات الأولية، السلامة الكهربائية / سلامة التوزيع) وصدور الكرت (3 سنوات)</p>
+                    <p class="text-xs text-white/90">متابعة التأهيل والدورات المطلوبة (السلامة، الحريق، الإسعافات الأولية، السلامة الكهربائية / سلامة التوزيع) وصدور البطاقة (3 سنوات)</p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="exportSharedWorkersCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer">
+                <button type="button" onclick="exportSharedWorkersCSV()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer">
                     <i class="fa-solid fa-file-excel"></i>
                     <span>تصدير قائمة العمالة المشاركة</span>
                 </button>
-                <button type="button" onclick="openSharedModal()" class="px-4 py-2 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-xs cursor-pointer">
+                <button type="button" onclick="openSharedModal()" class="px-4 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-xs cursor-pointer">
                     <i class="fa-solid fa-plus"></i>
                     <span>إضافة عامل مشارك</span>
                 </button>
@@ -295,33 +308,33 @@
                 <div class="text-xs text-slate-500 font-semibold">إجمالي المسجلين</div>
                 <div id="sharedStatTotal" class="text-2xl font-extrabold text-slate-800 mt-1">0</div>
             </div>
-            <div class="bg-teal-50 p-3.5 rounded-2xl border border-teal-200 shadow-xs">
-                <div class="text-xs text-teal-800 font-bold">✅ مشاركة نشطة</div>
-                <div id="sharedStatActive" class="text-2xl font-extrabold text-teal-800 mt-1">0</div>
+            <div class="bg-brand-50 p-3.5 rounded-2xl border border-brand-200 shadow-xs">
+                <div class="text-xs text-brand-800 font-bold">✅ مشاركة نشطة</div>
+                <div id="sharedStatActive" class="text-2xl font-extrabold text-brand-800 mt-1">0</div>
             </div>
-            <div class="bg-indigo-50 p-3.5 rounded-2xl border border-indigo-200 shadow-xs">
-                <div class="text-xs text-indigo-800 font-bold">🎓 مكتمل الدورات الـ 4</div>
-                <div id="sharedStatCoursesReady" class="text-2xl font-extrabold text-indigo-800 mt-1">0</div>
+            <div class="bg-navy-50 p-3.5 rounded-2xl border border-navy-200 shadow-xs">
+                <div class="text-xs text-navy-800 font-bold">🎓 مكتملو الدورات الأربع</div>
+                <div id="sharedStatCoursesReady" class="text-2xl font-extrabold text-navy-800 mt-1">0</div>
             </div>
             <div class="bg-orange-50 p-3.5 rounded-2xl border border-orange-200 shadow-xs">
-                <div class="text-xs text-orange-800 font-bold">⚠️ نقص أو انتهاء دورة</div>
+                <div class="text-xs text-orange-800 font-bold">⚠️ دورة ناقصة أو منتهية</div>
                 <div id="sharedStatCoursesAlert" class="text-2xl font-extrabold text-orange-800 mt-1">0</div>
             </div>
             <div class="bg-amber-50 p-3.5 rounded-2xl border border-amber-200 shadow-xs">
-                <div class="text-xs text-amber-800 font-bold">⏳ ينتهي الكرت/الإقامة قريباً</div>
+                <div class="text-xs text-amber-800 font-bold">⏳ تنتهي البطاقة أو الإقامة قريباً</div>
                 <div id="sharedStatExpiring" class="text-2xl font-extrabold text-amber-800 mt-1">0</div>
             </div>
             <div class="bg-rose-50 p-3.5 rounded-2xl border border-rose-200 shadow-xs">
-                <div class="text-xs text-rose-800 font-bold">🛑 منتهي / موقوف</div>
+                <div class="text-xs text-rose-800 font-bold">🛑 منتهية أو موقوفة</div>
                 <div id="sharedStatEnded" class="text-2xl font-extrabold text-rose-800 mt-1">0</div>
             </div>
         </div>
 
-        <!-- شريط بحث وفلترة العمالة المشاركة -->
+        <!-- شريط بحث وتصفية العمالة المشاركة -->
         <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
             <div class="relative flex-1 min-w-[230px]">
                 <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                <input type="text" id="sharedSearchInput" oninput="renderSharedWorkersPage()" placeholder="ابحث بالاسم، رقم الإقامة، الدور، حالة التأهيل، الجهة، الدورة..." class="w-full pr-10 pl-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-teal-500 focus:outline-none text-sm" />
+                <input type="text" id="sharedSearchInput" oninput="renderSharedWorkersPage()" placeholder="ابحث بالاسم، رقم الإقامة، الدور، حالة التأهيل، الجهة، الدورة..." class="w-full pr-10 pl-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-navy-600 focus:outline-none text-sm" />
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <select id="sharedRoleFilter" onchange="renderSharedWorkersPage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-bold text-slate-700 focus:outline-none">
@@ -333,7 +346,7 @@
                 <select id="sharedQualificationFilter" onchange="renderSharedWorkersPage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-bold text-slate-700 focus:outline-none">
                     <option value="all">كل حالات التأهيل</option>
                     <option value="unqualified">غير مؤهل</option>
-                    <option value="tested_card_pending">اختبر وباقي الكرت</option>
+                    <option value="tested_card_pending">اجتاز الاختبار وبانتظار البطاقة</option>
                     <option value="qualified">مؤهل</option>
                 </select>
                 <select id="sharedStatusFilter" onchange="renderSharedWorkersPage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-bold text-slate-700 focus:outline-none">
@@ -357,9 +370,9 @@
                             <th class="py-3 px-3">الجهة / المشروع المشارك</th>
                             <th class="py-3 px-3">حالة التأهيل والدورات</th>
                             <th class="py-3 px-3">نهاية الإقامة</th>
-                            <th class="py-3 px-3">نهاية الكرت (3 سنوات) / المشاركة</th>
+                            <th class="py-3 px-3">نهاية البطاقة (3 سنوات) / المشاركة</th>
                             <th class="py-3 px-3">حالة المشاركة</th>
-                            <th class="py-3 px-3 text-center">Drive & إجراءات</th>
+                            <th class="py-3 px-3 text-center">Drive والإجراءات</th>
                         </tr>
                     </thead>
                     <tbody id="sharedWorkersTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
@@ -367,35 +380,35 @@
             </div>
             <div id="sharedEmptyState" class="hidden py-12 text-center text-slate-400">
                 <i class="fa-solid fa-people-arrows text-4xl mb-2"></i>
-                <p class="font-bold text-slate-600">لا توجد سجلات عمالة مشاركة حالياً — اضغط على "إضافة عامل مشارك" للبدء</p>
+                <p class="font-bold text-slate-600">لا توجد سجلات للعمالة المشاركة حالياً — اضغط على "إضافة عامل مشارك" للبدء</p>
             </div>
         </div>
     </section>
 
     <!-- نافذة إضافة / تعديل عامل مشارك -->
-    <div id="sharedWorkerModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div id="sharedWorkerModal" class="hidden fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-6">
-            <div class="px-6 py-4 bg-teal-950 text-white flex items-center justify-between">
+            <div class="px-6 py-4 bg-navy-600 border-b-4 border-brand-500 text-white flex items-center justify-between">
                 <h2 id="sharedModalTitle" class="text-base sm:text-lg font-bold">إضافة عامل مشارك جديد</h2>
-                <button type="button" onclick="closeSharedModal()" class="text-slate-300 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" onclick="closeSharedModal()" class="text-navy-100 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form onsubmit="saveSharedWorker(event)" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
                 <input type="hidden" id="swId" />
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">اسم العامل *</label>
-                        <input type="text" id="swName" required placeholder="الاسم الرباعي" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-teal-500 focus:outline-none" />
+                        <input type="text" id="swName" required placeholder="الاسم الرباعي" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">رقم الإقامة *</label>
-                        <input type="text" id="swIqama" required placeholder="2xxxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:border-teal-500 focus:outline-none" />
+                        <input type="text" id="swIqama" required placeholder="2xxxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:border-navy-600 focus:outline-none" />
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">الدور / التصنيف *</label>
-                        <select id="swRoleType" onchange="updateSharedCoursesFormUI()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold text-teal-900 focus:border-teal-500 focus:outline-none">
+                        <select id="swRoleType" onchange="updateSharedCoursesFormUI()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold text-brand-900 focus:border-navy-600 focus:outline-none">
                             <option value="shared_worker">عامل مشارك (السلامة، الحريق، الإسعافات، السلامة الكهربائية)</option>
                             <option value="receiver">مستلم (السلامة، الحريق، الإسعافات، سلامة التوزيع)</option>
                             <option value="issuer_receiver">مصدر ومستلم (السلامة، الحريق، الإسعافات، سلامة التوزيع)</option>
@@ -403,15 +416,15 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">حالة التأهيل *</label>
-                        <select id="swQualificationStatus" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold text-indigo-900 focus:border-teal-500 focus:outline-none">
+                        <select id="swQualificationStatus" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold text-navy-900 focus:border-navy-600 focus:outline-none">
                             <option value="unqualified">غير مؤهل</option>
-                            <option value="tested_card_pending">اختبر وباقي الكرت</option>
+                            <option value="tested_card_pending">اجتاز الاختبار وبانتظار البطاقة</option>
                             <option value="qualified">مؤهل</option>
                         </select>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">فصيلة الدم</label>
-                        <select id="swBloodType" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold text-rose-700 focus:border-teal-500 focus:outline-none">
+                        <select id="swBloodType" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold text-rose-700 focus:border-navy-600 focus:outline-none">
                             <option value="">غير محددة</option>
                             <option value="O+">O+</option>
                             <option value="O-">O-</option>
@@ -428,11 +441,11 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">الجهة / المشروع المشارك *</label>
-                        <input type="text" id="swProject" required placeholder="مثال: مشروع صيانة التوزيع - القطيف" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-teal-500 focus:outline-none" />
+                        <input type="text" id="swProject" required placeholder="مثال: مشروع صيانة التوزيع - القطيف" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">حالة المشاركة</label>
-                        <select id="swStatus" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold focus:border-teal-500 focus:outline-none">
+                        <select id="swStatus" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold focus:border-navy-600 focus:outline-none">
                             <option value="active">نشط حالياً</option>
                             <option value="pending">قيد الاعتماد / استكمال الدورات</option>
                             <option value="ended">منتهية المشاركة</option>
@@ -440,69 +453,69 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ نهاية الإقامة</label>
-                        <input type="date" id="swIqamaEnd" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-teal-500 focus:outline-none" />
+                        <input type="date" id="swIqamaEnd" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">نهاية الكرت (صلاحية 3 سنوات) / المشاركة</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">نهاية البطاقة (صلاحية 3 سنوات) / المشاركة</label>
                         <div class="flex items-center gap-1.5">
-                            <input type="date" id="swShareEnd" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-teal-500 focus:outline-none" />
-                            <button type="button" onclick="setSharedCardThreeYears()" class="px-2.5 py-2 rounded-xl bg-teal-100 hover:bg-teal-200 text-teal-900 text-xs font-extrabold whitespace-nowrap cursor-pointer" title="احتساب 3 سنوات من اليوم">+3 سنوات</button>
+                            <input type="date" id="swShareEnd" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
+                            <button type="button" onclick="setSharedCardThreeYears()" class="px-2.5 py-2 rounded-xl bg-brand-100 hover:bg-brand-200 text-brand-900 text-xs font-extrabold whitespace-nowrap cursor-pointer" title="احتساب 3 سنوات من اليوم">+3 سنوات</button>
                         </div>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">رابط مجلد Google Drive (اختياري)</label>
-                        <input type="url" id="swDriveUrl" placeholder="https://drive.google.com/drive/folders/..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-teal-500 focus:outline-none" />
+                        <input type="url" id="swDriveUrl" placeholder="https://drive.google.com/drive/folders/..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
                     </div>
                 </div>
 
-                <!-- قسم الدورات الإلزامية الأربعة -->
-                <div class="bg-teal-50/70 border border-teal-200 rounded-xl p-3.5 space-y-2.5">
-                    <div id="swCoursesHeading" class="text-xs font-extrabold text-teal-950 flex items-center gap-1.5">
-                        <i class="fa-solid fa-helmet-safety text-teal-700"></i>
+                <!-- قسم الدورات الإلزامية الأربع -->
+                <div class="bg-brand-50/70 border border-brand-200 rounded-xl p-3.5 space-y-2.5">
+                    <div id="swCoursesHeading" class="text-xs font-extrabold text-brand-950 flex items-center gap-1.5">
+                        <i class="fa-solid fa-helmet-safety text-brand-700"></i>
                         <span>دورات العامل المشارك (تاريخ انتهاء صلاحية كل دورة):</span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">🛡️ دورة السلامة (OHS / Safety)</label>
-                            <input type="date" id="swCourseSafety" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-mono focus:border-teal-500 focus:outline-none" />
+                            <input type="date" id="swCourseSafety" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-mono focus:border-navy-600 focus:outline-none" />
                         </div>
                         <div>
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">🔥 دورة الحريق (Fire Fighting)</label>
-                            <input type="date" id="swCourseFire" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-mono focus:border-teal-500 focus:outline-none" />
+                            <input type="date" id="swCourseFire" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-mono focus:border-navy-600 focus:outline-none" />
                         </div>
                         <div>
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">🩺 دورة الإسعافات الأولية (First Aid)</label>
-                            <input type="date" id="swCourseFirstAid" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-mono focus:border-teal-500 focus:outline-none" />
+                            <input type="date" id="swCourseFirstAid" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-mono focus:border-navy-600 focus:outline-none" />
                         </div>
                         <div>
                             <label id="swCourseFourthLabel" class="block text-[11px] font-bold text-slate-700 mb-1">⚡ دورة السلامة الكهربائية (Electrical Safety)</label>
-                            <input type="date" id="swCourseFourth" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-mono focus:border-teal-500 focus:outline-none" />
+                            <input type="date" id="swCourseFourth" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-mono focus:border-navy-600 focus:outline-none" />
                         </div>
                     </div>
                 </div>
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات</label>
-                    <input type="text" id="swNotes" placeholder="تفاصيل التكليف أو جهة العمل..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-teal-500 focus:outline-none" />
+                    <input type="text" id="swNotes" placeholder="تفاصيل التكليف أو جهة العمل..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
                 </div>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                     <button type="button" onclick="closeSharedModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold cursor-pointer">إلغاء</button>
-                    <button type="submit" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-extrabold shadow-xs cursor-pointer">حفظ السجل</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-navy-600 hover:bg-navy-700 text-white text-sm font-extrabold shadow-xs cursor-pointer">حفظ السجل</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- نافذة إضافة / تعديل عامل أساسي -->
-    <div id="workerModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div id="workerModal" class="hidden fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-6">
-            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+            <div class="px-6 py-4 bg-navy-600 border-b-4 border-brand-500 text-white flex items-center justify-between">
                 <h2 id="modalTitle" class="text-base sm:text-lg font-bold">إضافة عامل جديد</h2>
-                <button type="button" onclick="closeModal()" class="text-slate-300 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" onclick="closeModal()" class="text-navy-100 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <form id="workerForm" onsubmit="saveWorker(event)" class="p-6 space-y-4">
@@ -511,13 +524,13 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-slate-700 mb-1">اسم الموظف / العامل *</label>
-                        <input type="text" id="wName" required placeholder="الاسم الرباعي" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-amber-500 focus:outline-none" />
+                        <input type="text" id="wName" required placeholder="الاسم الرباعي" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">حرف التسلسل المجمع</label>
                         <div class="flex items-center gap-2">
-                            <input type="text" id="wSerialLetter" maxlength="3" value="C" oninput="updateSerialPreview()" placeholder="C / A / O" class="w-20 px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-center uppercase focus:border-amber-500 focus:outline-none" />
-                            <span id="serialPreviewBadge" class="px-2.5 py-1.5 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-800 font-extrabold text-xs" dir="ltr">1001-C</span>
+                            <input type="text" id="wSerialLetter" maxlength="3" value="C" oninput="updateSerialPreview()" placeholder="C / A / O" class="w-20 px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-center uppercase focus:border-navy-600 focus:outline-none" />
+                            <span id="serialPreviewBadge" class="px-2.5 py-1.5 rounded-xl bg-navy-50 border border-navy-200 text-navy-800 font-extrabold text-xs" dir="ltr">1001-C</span>
                         </div>
                     </div>
                 </div>
@@ -525,15 +538,15 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">رقم الإقامة *</label>
-                        <input type="text" id="wIqama" required placeholder="2xxxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:border-amber-500 focus:outline-none" />
+                        <input type="text" id="wIqama" required placeholder="2xxxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:border-navy-600 focus:outline-none" />
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">الرقم الوظيفي</label>
-                        <input type="text" id="wEmpId" placeholder="EMP-101" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:border-amber-500 focus:outline-none" />
+                        <input type="text" id="wEmpId" placeholder="EMP-101" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:border-navy-600 focus:outline-none" />
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">فصيلة الدم (لإرسال الكرت لأول مرة)</label>
-                        <select id="wBloodType" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold text-rose-700 focus:border-amber-500 focus:outline-none">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">فصيلة الدم (لإصدار البطاقة لأول مرة)</label>
+                        <select id="wBloodType" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold text-rose-700 focus:border-navy-600 focus:outline-none">
                             <option value="">غير محددة</option>
                             <option value="O+">O+</option>
                             <option value="O-">O-</option>
@@ -549,20 +562,20 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">الصفة (لتصنيف تجديد الكرت)</label>
-                        <select id="wRole" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:border-amber-500 focus:outline-none">
-                            <option value="worker">عامل (كرت عادي)</option>
-                            <option value="admin">إداري (دخول شركة الكهرباء دمام قطيف خبر مركز رئيسي)</option>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">الصفة (لتصنيف تجديد البطاقة)</label>
+                        <select id="wRole" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:border-navy-600 focus:outline-none">
+                            <option value="worker">عامل (بطاقة عادية)</option>
+                            <option value="admin">إداري (دخول شركة الكهرباء: الدمام والقطيف والخبر والمركز الرئيسي)</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">حالة الكرت التفصيلية</label>
-                        <select id="wCardStatus" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold focus:border-amber-500 focus:outline-none">
-                            <option value="active">نشط / مستمر</option>
-                            <option value="pulled">سُحب الكرت (يوقف الإنذار الأحمر)</option>
-                            <option value="delivered">سُلم الكرت</option>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">حالة البطاقة التفصيلية</label>
+                        <select id="wCardStatus" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold focus:border-navy-600 focus:outline-none">
+                            <option value="active">نشطة / مستمرة</option>
+                            <option value="pulled">سُحبت البطاقة (يوقف الإنذار الأحمر)</option>
+                            <option value="delivered">سُلّمت البطاقة</option>
                             <option value="request_raised">رُفع الطلب</option>
-                            <option value="issued">صدر كرت جديد (يجدد التاريخ تلقائياً)</option>
+                            <option value="issued">صدرت بطاقة جديدة (يُجدَّد التاريخ تلقائياً)</option>
                         </select>
                     </div>
                 </div>
@@ -573,23 +586,23 @@
                         <label class="text-xs font-bold text-slate-700">نوع الكفالة *</label>
                         <div class="flex items-center gap-1.5">
                             <input type="text" id="newSponsorshipInput" placeholder="إضافة نوع كفالة..." class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none" />
-                            <button type="button" onclick="addSponsorshipOption()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-xs font-bold hover:bg-slate-700 cursor-pointer">+ إضافة</button>
+                            <button type="button" onclick="addSponsorshipOption()" class="px-2.5 py-1 rounded-lg bg-navy-600 text-white text-xs font-bold hover:bg-navy-700 cursor-pointer">+ إضافة</button>
                             <button type="button" onclick="removeSelectedSponsorshipOption()" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold hover:bg-rose-200 cursor-pointer" title="حذف النوع المحدد حالياً">حذف</button>
                         </div>
                     </div>
 
-                    <select id="wSponsorship" onchange="handleSponsorshipChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-semibold focus:border-amber-500 focus:outline-none"></select>
+                    <select id="wSponsorship" onchange="handleSponsorshipChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-semibold focus:border-navy-600 focus:outline-none"></select>
 
                     <!-- تنبيه الكفالة الخارجية أو خيار إصدار لأول مرة -->
-                    <div id="externalNoticeBox" class="hidden p-2.5 rounded-xl bg-violet-100/80 border border-violet-200 text-violet-900 text-xs font-semibold flex items-center gap-2">
-                        <i class="fa-solid fa-circle-info text-violet-600"></i>
-                        <span>الكفالة الخارجية لا تتطلب عقد أجير أو كرت سكيكو؛ يتم متابعة رقم الإقامة وتاريخ نهايتها فقط.</span>
+                    <div id="externalNoticeBox" class="hidden p-2.5 rounded-xl bg-navy-100/80 border border-navy-200 text-navy-900 text-xs font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-circle-info text-navy-600"></i>
+                        <span>الكفالة الخارجية لا تتطلب عقد أجير أو بطاقة سكيكو؛ تقتصر المتابعة على رقم الإقامة وتاريخ نهايتها.</span>
                     </div>
 
                     <div id="firstIssueBox" class="flex items-center gap-2.5 pt-1">
-                        <input type="checkbox" id="wFirstIssue" class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 cursor-pointer" />
+                        <input type="checkbox" id="wFirstIssue" class="w-4 h-4 rounded accent-navy-600 cursor-pointer" />
                         <label for="wFirstIssue" class="text-xs sm:text-sm font-bold text-slate-800 cursor-pointer">
-                            إصدار كرت سكيكو لأول مرة <span class="text-xs font-normal text-slate-500">(طلبات إصدار مختلفة عن التجديد — يتحدد تلقائياً عند النقل من كفالة خارجية)</span>
+                            إصدار بطاقة سكيكو لأول مرة <span class="text-xs font-normal text-slate-500">(طلب إصدار مختلف عن التجديد — يُحدَّد تلقائياً عند النقل من كفالة خارجية)</span>
                         </label>
                     </div>
                 </div>
@@ -597,72 +610,72 @@
                 <!-- التواريخ -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">نهاية الإقامة (ربع سنوي) *</label>
-                        <input type="date" id="wIqamaEnd" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-amber-500 focus:outline-none" />
+                        <label class="block text-xs font-bold text-slate-700 mb-1">نهاية الإقامة (تجديد ربع سنوي) *</label>
+                        <input type="date" id="wIqamaEnd" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
                     </div>
                     <div id="ajeerFieldContainer">
                         <label class="block text-xs font-bold text-slate-700 mb-1">نهاية عقد أجير <span class="text-slate-400 font-normal">(اتركه فارغاً إن لم يوجد)</span></label>
-                        <input type="date" id="wAjeerEnd" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-amber-500 focus:outline-none" />
+                        <input type="date" id="wAjeerEnd" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
                     </div>
                     <div id="secCoFieldContainer">
-                        <label class="block text-xs font-bold text-slate-700 mb-1">نهاية كرت سكيكو <span class="text-slate-400 font-normal">(اتركه فارغاً إن لم يوجد)</span></label>
-                        <input type="date" id="wSecCoEnd" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-amber-500 focus:outline-none" />
+                        <label class="block text-xs font-bold text-slate-700 mb-1">نهاية بطاقة سكيكو <span class="text-slate-400 font-normal">(اتركه فارغاً إن لم يوجد)</span></label>
+                        <input type="date" id="wSecCoEnd" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
                     </div>
                 </div>
 
                 <!-- رابط مجلد Google Drive المباشر للعامل -->
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">
-                        <i class="fa-brands fa-google-drive text-emerald-600 ml-1"></i>
-                        رابط مجلد العامل على Google Drive <span class="text-slate-400 font-normal">(اختياري — إن تُرك فارغاً سيفتح زر Drive البحث التلقائي برقم الإقامة والتسلسل)</span>
+                        <i class="fa-brands fa-google-drive text-brand-600 ml-1"></i>
+                        رابط مجلد العامل على Google Drive <span class="text-slate-400 font-normal">(اختياري — إذا تُرك فارغاً فسيفتح زر Drive بحثاً تلقائياً برقم الإقامة أو التسلسل)</span>
                     </label>
-                    <input type="url" id="wDriveUrl" placeholder="https://drive.google.com/drive/folders/..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-amber-500 focus:outline-none" />
+                    <input type="url" id="wDriveUrl" placeholder="https://drive.google.com/drive/folders/..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
                 </div>
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات إضافية</label>
-                    <input type="text" id="wNotes" placeholder="أي ملاحظات خاصة بالعامل أو طلبات الإصدار..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-amber-500 focus:outline-none" />
+                    <input type="text" id="wNotes" placeholder="أي ملاحظات خاصة بالعامل أو طلبات الإصدار..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
                 </div>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                     <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold cursor-pointer">إلغاء</button>
-                    <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-extrabold shadow-xs cursor-pointer">حفظ البيانات</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-navy-600 hover:bg-navy-700 text-white text-sm font-extrabold shadow-xs cursor-pointer">حفظ البيانات</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- نافذة إعداد الربط الدائم مع Google Sheets والأمان -->
-    <div id="sheetsSyncModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div id="sheetsSyncModal" class="hidden fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-6">
-            <div class="px-6 py-4 bg-emerald-950 text-white flex items-center justify-between">
+            <div class="px-6 py-4 bg-navy-600 border-b-4 border-brand-500 text-white flex items-center justify-between">
                 <div class="flex items-center gap-2">
-                    <i class="fa-solid fa-table text-emerald-400 text-lg"></i>
+                    <i class="fa-solid fa-table text-white text-lg"></i>
                     <h2 class="text-base sm:text-lg font-bold">الربط السحابي (Google Sheets)</h2>
                 </div>
-                <button type="button" onclick="closeSheetsSyncModal()" class="text-slate-300 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" onclick="closeSheetsSyncModal()" class="text-navy-100 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
-                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs sm:text-sm text-emerald-950 space-y-2">
+                <div class="bg-brand-50 border border-brand-200 rounded-xl p-4 text-xs sm:text-sm text-brand-950 space-y-2">
                     <div class="font-extrabold flex items-center gap-1.5">
-                        <i class="fa-solid fa-bolt text-emerald-600"></i>
+                        <i class="fa-solid fa-bolt text-brand-600"></i>
                         <span>كيف يعمل الربط الدائم؟</span>
                     </div>
-                    <p class="leading-relaxed">بمجرد وضع رابط <strong>Google Apps Script Web App</strong> أدناه، سيقوم البرنامج تلقائياً بحفظ أي إضافة أو تعديل أو حذف أو استيراد Excel مباشرة في جدول Google Sheets، وتحميل أحدث البيانات عند فتح البرنامج من أي جهاز، مع منع تكرار أي عامل بنفس رقم الإقامة.</p>
+                    <p class="leading-relaxed">بمجرد وضع رابط <strong>Google Apps Script Web App</strong> أدناه، سيقوم البرنامج تلقائياً بحفظ أي إضافة أو تعديل أو حذف أو استيراد من Excel مباشرة في جدول Google Sheets، وتحميل أحدث البيانات عند فتح البرنامج من أي جهاز، مع منع تكرار أي عامل برقم الإقامة نفسه.</p>
                 </div>
 
                 <div>
                     <label for="sheetsWebAppUrlInput" class="block text-xs sm:text-sm font-bold text-slate-800 mb-1.5">رابط تطبيق الويب (Google Apps Script Web App URL):</label>
                     <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="sheetsWebAppUrlInput" dir="ltr" placeholder="https://script.google.com/macros/s/XXXXX/exec" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                        <button type="button" onclick="saveSheetsWebAppUrl()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold cursor-pointer">حفظ واختبار الاتصال</button>
+                        <input type="url" id="sheetsWebAppUrlInput" dir="ltr" placeholder="https://script.google.com/macros/s/XXXXX/exec" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        <button type="button" onclick="saveSheetsWebAppUrl()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold cursor-pointer">حفظ واختبار الاتصال</button>
                     </div>
-                    <div id="sheetsConnectionStatus" class="mt-2 text-xs font-bold text-slate-500">الحالة: غير متصل (يعمل على التخزين المحلي للمتصفح)</div>
+                    <div id="sheetsConnectionStatus" class="mt-2 text-xs font-bold text-slate-500">الحالة: غير متصل (تُحفظ البيانات في هذا المتصفح فقط)</div>
                 </div>
 
                 <div class="flex flex-wrap gap-2 pt-1">
-                    <button type="button" onclick="pushAllToGoogleSheets(true)" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                    <button type="button" onclick="pushAllToGoogleSheets(true)" class="px-3.5 py-2 rounded-xl bg-navy-600 hover:bg-navy-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-cloud-arrow-up"></i>
                         <span>رفع البيانات الحالية إلى Google Sheets</span>
                     </button>
@@ -677,13 +690,13 @@
 
                 <div class="border-t border-slate-200 pt-4 space-y-2.5">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-xs sm:text-sm font-extrabold text-slate-800">كود Google Apps Script:</h3>
-                        <button type="button" onclick="copyAppsScriptCode()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                        <h3 class="text-xs sm:text-sm font-extrabold text-slate-800">شيفرة Google Apps Script:</h3>
+                        <button type="button" onclick="copyAppsScriptCode()" class="px-3 py-1.5 rounded-lg bg-navy-600 hover:bg-navy-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
                             <i class="fa-regular fa-copy"></i>
-                            <span>نسخ كود Apps Script</span>
+                            <span>نسخ شيفرة Apps Script</span>
                         </button>
                     </div>
-                    <textarea id="appsScriptCodeBox" readonly dir="ltr" rows="8" class="w-full p-3 rounded-xl bg-slate-900 text-emerald-300 font-mono text-[11px] leading-relaxed border border-slate-700 focus:outline-none">const SHEET_NAME = 'العمالة';
+                    <textarea id="appsScriptCodeBox" readonly dir="ltr" rows="8" class="w-full p-3 rounded-xl bg-navy-950 text-brand-200 font-mono text-[11px] leading-relaxed border border-slate-700 focus:outline-none">const SHEET_NAME = 'العمالة';
 const META_SHEET = 'الاعدادات';
 
 function doGet(e) {
@@ -754,11 +767,11 @@ function formatSheetDate(val) {
     </div>
 
     <!-- نافذة الاستيراد والمطابقة الذكية (Smart Column Mapper & Iqama Matcher) -->
-    <div id="smartMapperModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div id="smartMapperModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl overflow-hidden my-6">
-            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+            <div class="px-6 py-4 bg-navy-600 border-b-4 border-brand-500 text-white flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400">
+                    <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/25 flex items-center justify-center text-white">
                         <i class="fa-solid fa-wand-magic-sparkles"></i>
                     </div>
                     <div>
@@ -766,55 +779,55 @@ function formatSheetDate(val) {
                         <p id="smartMapperFileInfo" class="text-xs text-slate-300">تحليل تلقائي للأعمدة ومطابقة برقم الإقامة المشترك</p>
                     </div>
                 </div>
-                <button type="button" onclick="closeSmartMapperModal()" class="text-slate-300 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" onclick="closeSmartMapperModal()" class="text-navy-100 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
                 <!-- اختيار ورقة العمل إذا كان ملف Excel يحتوي على أكثر من ورقة -->
-                <div id="sheetSelectorBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-amber-950">يحتوي ملف Excel على عدة أوراق عمل، اختر الورقة المطلوبة:</span>
-                    <select id="excelSheetSelect" onchange="switchExcelSheet(this.value)" class="px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-bold text-slate-800"></select>
+                <div id="sheetSelectorBox" class="hidden bg-navy-50 border border-navy-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-navy-800">يحتوي ملف Excel على عدة أوراق عمل، اختر الورقة المطلوبة:</span>
+                    <select id="excelSheetSelect" onchange="switchExcelSheet(this.value)" class="px-3 py-1.5 rounded-lg border border-navy-200 bg-white text-xs font-bold text-slate-800"></select>
                 </div>
 
                 <!-- وضع المطابقة برقم الإقامة -->
-                <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 space-y-2.5">
-                    <div class="text-xs sm:text-sm font-extrabold text-indigo-950 flex items-center gap-1.5">
-                        <i class="fa-solid fa-key text-indigo-600"></i>
+                <div class="bg-navy-50/70 border border-navy-200 rounded-xl p-4 space-y-2.5">
+                    <div class="text-xs sm:text-sm font-extrabold text-navy-950 flex items-center gap-1.5">
+                        <i class="fa-solid fa-key text-navy-600"></i>
                         <span>طريقة المطابقة برقم الإقامة المشترك:</span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white border-2 border-indigo-500 cursor-pointer">
-                            <input type="radio" name="smartMatchMode" value="update_existing_only" checked onchange="toggleSmartNewRecordsPanel(); refreshSmartMapperPreview();" class="mt-0.5 text-indigo-600" />
+                        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white border-2 border-slate-200 has-[:checked]:border-navy-600 cursor-pointer">
+                            <input type="radio" name="smartMatchMode" value="update_existing_only" checked onchange="toggleSmartNewRecordsPanel(); refreshSmartMapperPreview();" class="mt-0.5 text-navy-600" />
                             <div>
                                 <div class="font-extrabold text-slate-900">تحديث المسجلين في البرنامج فقط (بحث برقم الإقامة)</div>
-                                <div class="text-slate-500 mt-0.5">يبحث برقم الإقامة في قاعدة البيانات، ويُدخل التواريخ/الحقول الناقصة للمطابقين فقط.</div>
+                                <div class="text-slate-500 mt-0.5">يبحث برقم الإقامة في قاعدة البيانات، ويحدّث التواريخ والحقول للمطابقين فقط.</div>
                             </div>
                         </label>
-                        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer">
-                            <input type="radio" name="smartMatchMode" value="merge_and_add" onchange="toggleSmartNewRecordsPanel(); refreshSmartMapperPreview();" class="mt-0.5 text-indigo-600" />
+                        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white border-2 border-slate-200 has-[:checked]:border-navy-600 cursor-pointer">
+                            <input type="radio" name="smartMatchMode" value="merge_and_add" onchange="toggleSmartNewRecordsPanel(); refreshSmartMapperPreview();" class="mt-0.5 text-navy-600" />
                             <div>
-                                <div class="font-extrabold text-slate-900">تحديث الموجودين + اختيار إضافة السجلات الجديدة</div>
-                                <div class="text-slate-500 mt-0.5">يُحدّث بيانات المسجلين برقم الإقامة ويعرض لك السجلات الجديدة لتختار من تريد إضافته.</div>
+                                <div class="font-extrabold text-slate-900">تحديث الموجودين مع اختيار السجلات الجديدة المراد إضافتها</div>
+                                <div class="text-slate-500 mt-0.5">يحدّث بيانات المسجلين برقم الإقامة، ويعرض لك السجلات الجديدة لتختار من تريد إضافته.</div>
                             </div>
                         </label>
                     </div>
                 </div>
 
                 <!-- لوحة اختيار السجلات الجديدة غير المسجلة مسبقاً -->
-                <div id="smartNewRecordsBox" class="hidden bg-sky-50/80 border border-sky-200 rounded-xl p-4 space-y-2.5">
+                <div id="smartNewRecordsBox" class="hidden bg-navy-50/80 border border-navy-200 rounded-xl p-4 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="text-xs sm:text-sm font-extrabold text-sky-950 flex items-center gap-1.5">
-                            <i class="fa-solid fa-user-plus text-sky-600"></i>
-                            <span>سجلات جديدة لم يسبق إضافتها (اختر من تريد إضافته):</span>
+                        <div class="text-xs sm:text-sm font-extrabold text-navy-950 flex items-center gap-1.5">
+                            <i class="fa-solid fa-user-plus text-navy-600"></i>
+                            <span>سجلات جديدة لم تسبق إضافتها (اختر من تريد إضافته):</span>
                         </div>
                         <div class="flex items-center gap-2 text-xs font-bold">
-                            <button type="button" onclick="setAllNewRecordsSelection(true)" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white hover:bg-sky-700 cursor-pointer">تحديد الكل</button>
-                            <button type="button" onclick="setAllNewRecordsSelection(false)" class="px-2.5 py-1 rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 cursor-pointer">إلغاء الكل</button>
+                            <button type="button" onclick="setAllNewRecordsSelection(true)" class="px-2.5 py-1 rounded-lg bg-navy-600 text-white hover:bg-navy-700 cursor-pointer">تحديد الكل</button>
+                            <button type="button" onclick="setAllNewRecordsSelection(false)" class="px-2.5 py-1 rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 cursor-pointer">إلغاء تحديد الكل</button>
                         </div>
                     </div>
-                    <div class="max-h-48 overflow-y-auto border border-sky-200 rounded-xl bg-white">
+                    <div class="max-h-48 overflow-y-auto border border-navy-200 rounded-xl bg-white">
                         <table class="w-full text-right border-collapse text-xs">
-                            <thead class="bg-sky-100/70 text-sky-900 font-extrabold sticky top-0">
+                            <thead class="bg-navy-100/70 text-navy-900 font-extrabold sticky top-0">
                                 <tr>
                                     <th class="py-2 px-2.5 w-10 text-center">إضافة</th>
                                     <th class="py-2 px-2.5">رقم الإقامة</th>
@@ -833,7 +846,7 @@ function formatSheetDate(val) {
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
                         <h3 class="text-xs sm:text-sm font-extrabold text-slate-800">تخطيط الأعمدة المكتشفة من ملفك:</h3>
-                        <span id="smartMatchStatsBadge" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-extrabold">جاري التحليل...</span>
+                        <span id="smartMatchStatsBadge" class="px-2.5 py-1 rounded-lg bg-brand-100 text-brand-900 text-xs font-extrabold">جارٍ التحليل...</span>
                     </div>
                     <div class="border border-slate-200 rounded-xl overflow-hidden">
                         <table class="w-full text-right border-collapse text-xs">
@@ -861,7 +874,7 @@ function formatSheetDate(val) {
                                     <th class="py-2 px-2.5">الاسم</th>
                                     <th class="py-2 px-2.5">نهاية الإقامة</th>
                                     <th class="py-2 px-2.5">نهاية أجير</th>
-                                    <th class="py-2 px-2.5">نهاية الكرت</th>
+                                    <th class="py-2 px-2.5">نهاية البطاقة</th>
                                 </tr>
                             </thead>
                             <tbody id="smartMapperPreviewBody" class="divide-y divide-slate-100"></tbody>
@@ -871,7 +884,7 @@ function formatSheetDate(val) {
 
                 <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
                     <button type="button" onclick="closeSmartMapperModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold cursor-pointer">إلغاء</button>
-                    <button type="button" onclick="executeSmartImport()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-xs flex items-center gap-1.5 cursor-pointer">
+                    <button type="button" onclick="executeSmartImport()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-extrabold shadow-xs flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-check-double"></i>
                         <span>تطبيق التحديث والدمج الآن</span>
                     </button>
@@ -881,59 +894,59 @@ function formatSheetDate(val) {
     </div>
 
     <!-- نافذة التقرير الدوري الموحد للموارد ومسؤول التصاريح وتجديد الإقامات -->
-    <div id="periodicReportModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div id="periodicReportModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-6xl overflow-hidden my-6">
-            <div class="px-6 py-4 bg-indigo-950 text-white flex items-center justify-between">
+            <div class="px-6 py-4 bg-navy-600 border-b-4 border-brand-500 text-white flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-indigo-300">
+                    <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/25 flex items-center justify-center text-white">
                         <i class="fa-solid fa-file-contract"></i>
                     </div>
                     <div>
                         <h2 id="reportModalHeaderTitle" class="text-base sm:text-lg font-extrabold">تقرير تجديد الإقامات</h2>
-                        <p id="reportModalHeaderMeta" class="text-xs text-indigo-200">تاريخ صدور التقرير: —</p>
+                        <p id="reportModalHeaderMeta" class="text-xs text-navy-200">تاريخ صدور التقرير: —</p>
                     </div>
                 </div>
-                <button type="button" onclick="closePeriodicReportModal()" class="text-slate-300 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" onclick="closePeriodicReportModal()" class="text-navy-100 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <div class="p-6 space-y-4 max-h-[84vh] overflow-y-auto">
                 <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
                     <div class="flex flex-wrap items-center gap-2">
                         <label class="text-xs font-extrabold text-slate-700">نطاق المتابعة:</label>
-                        <select id="reportPeriodSelect" onchange="buildPeriodicReportData()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-extrabold text-indigo-950 focus:outline-none">
+                        <select id="reportPeriodSelect" onchange="buildPeriodicReportData()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-extrabold text-navy-950 focus:outline-none">
                             <option value="7">أسبوعي (خلال 7 أيام قادمة)</option>
-                            <option value="15" selected>نصف شهري (خلال 15 يوماً قادمة)</option>
-                            <option value="30">شهري (خلال 30 يوماً قادمة)</option>
-                            <option value="9999">كل المحتاجين للتجديد حالياً</option>
+                            <option value="15" selected>نصف شهري (خلال 15 يوماً قادماً)</option>
+                            <option value="30">شهري (خلال 30 يوماً قادماً)</option>
+                            <option value="9999">كل من يحتاج إلى التجديد حالياً</option>
                         </select>
                         <input type="text" id="customReportTitleInput" oninput="buildPeriodicReportData()" value="تقرير تجديد الإقامات وعقود أجير" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 w-72 sm:w-80 focus:outline-none" title="عنوان التقرير القابل للتعديل" />
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" onclick="copyPeriodicReportText()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                        <button type="button" onclick="copyPeriodicReportText()" class="px-3.5 py-2 rounded-xl bg-navy-600 hover:bg-navy-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
                             <i class="fa-regular fa-copy"></i>
                             <span>نسخ التقرير النصي</span>
                         </button>
-                        <button type="button" onclick="exportPeriodicReportCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                        <button type="button" onclick="exportPeriodicReportCSV()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
                             <i class="fa-solid fa-file-excel"></i>
-                            <span>تصدير جدول التقرير Excel/CSV</span>
+                            <span>تصدير جدول التقرير (Excel/CSV)</span>
                         </button>
                     </div>
                 </div>
 
                 <!-- ترويسة التقرير المعاين -->
-                <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="bg-navy-50/70 border border-navy-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
                         <span class="text-slate-500 font-bold">اسم التقرير: </span>
-                        <strong id="reportPreviewName" class="text-indigo-950 text-sm">—</strong>
+                        <strong id="reportPreviewName" class="text-navy-950 text-sm">—</strong>
                     </div>
                     <div>
                         <span class="text-slate-500 font-bold">تاريخ صدور التقرير: </span>
-                        <strong id="reportPreviewDate" class="text-indigo-950 font-mono text-sm">—</strong>
+                        <strong id="reportPreviewDate" class="text-navy-950 font-mono text-sm">—</strong>
                     </div>
                 </div>
 
-                <!-- جدول التقرير بالأعمدة المطلوبة (بدون نوع الكرت إداري/عادي) -->
+                <!-- جدول التقرير بالأعمدة المطلوبة (دون نوع البطاقة) -->
                 <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
                     <table class="w-full text-right border-collapse text-[11px] sm:text-xs">
                         <thead>
@@ -945,7 +958,7 @@ function formatSheetDate(val) {
                                 <th class="py-2 px-2.5">المدة المتبقية للإقامة</th>
                                 <th class="py-2 px-2.5">تاريخ انتهاء أجير</th>
                                 <th class="py-2 px-2.5">المدة المتبقية في عقد أجير</th>
-                                <th class="py-2 px-2.5 min-w-[240px]">التوصية بتجديد أيهما</th>
+                                <th class="py-2 px-2.5 min-w-[240px]">التوصية بالتجديد</th>
                             </tr>
                         </thead>
                         <tbody id="periodicReportTableBody" class="divide-y divide-slate-100"></tbody>
@@ -953,32 +966,32 @@ function formatSheetDate(val) {
                 </div>
 
                 <!-- صندوق التوفير المتوقع في آخر التقرير -->
-                <div id="reportExpectedSavingsBox" class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+                <div id="reportExpectedSavingsBox" class="bg-brand-50 border-2 border-brand-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
                     <div class="space-y-1">
-                        <div class="text-xs sm:text-sm font-extrabold text-emerald-950 flex items-center gap-1.5">
-                            <i class="fa-solid fa-piggy-bank text-emerald-600 text-base"></i>
+                        <div class="text-xs sm:text-sm font-extrabold text-brand-950 flex items-center gap-1.5">
+                            <i class="fa-solid fa-piggy-bank text-brand-600 text-base"></i>
                             <span>التوفير المتوقع من التجديد (الإقامة / أجير) قبل إصدار بطاقات سكيكو:</span>
                         </div>
-                        <p id="reportSavingsBreakdown" class="text-xs text-emerald-800 font-semibold">—</p>
+                        <p id="reportSavingsBreakdown" class="text-xs text-brand-800 font-semibold">—</p>
                     </div>
-                    <div class="bg-white border border-emerald-200 rounded-xl px-4 py-2.5 text-center shadow-xs">
+                    <div class="bg-white border border-brand-200 rounded-xl px-4 py-2.5 text-center shadow-xs">
                         <div class="text-[11px] font-bold text-slate-500">إجمالي التوفير المتوقع</div>
-                        <div id="reportTotalSavingsAmount" class="text-xl sm:text-2xl font-black text-emerald-700">0 ر.س</div>
+                        <div id="reportTotalSavingsAmount" class="text-xl sm:text-2xl font-black text-brand-700">0 ر.س</div>
                     </div>
                 </div>
 
                 <!-- نسخة نصية جاهزة للإرسال السريع -->
                 <details class="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                    <summary class="text-xs font-extrabold text-slate-700 cursor-pointer">عرض النسخة النصية الجاهزة للنسخ والإرسال عبر البريد أو واتساب</summary>
-                    <textarea id="periodicReportBox" readonly rows="12" class="mt-2.5 w-full p-3.5 rounded-xl bg-slate-900 text-slate-100 font-mono text-xs leading-relaxed border border-slate-700 focus:outline-none"></textarea>
+                    <summary class="text-xs font-extrabold text-slate-700 cursor-pointer">عرض النسخة النصية الجاهزة للنسخ والإرسال بالبريد أو واتساب</summary>
+                    <textarea id="periodicReportBox" readonly rows="12" class="mt-2.5 w-full p-3.5 rounded-xl bg-navy-950 text-slate-100 font-mono text-xs leading-relaxed border border-slate-700 focus:outline-none"></textarea>
                 </details>
             </div>
         </div>
     </div>
 
     <!-- رسالة تنبيه سريعة (Toast) -->
-    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-lg border border-slate-700 text-xs sm:text-sm font-bold flex items-center gap-2">
-        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-navy-600 text-white px-4 py-2.5 rounded-2xl shadow-lg border border-brand-500 text-xs sm:text-sm font-bold flex items-center gap-2">
+        <i class="fa-solid fa-circle-check text-brand-200"></i>
         <span id="toastMsg"></span>
     </div>
 
@@ -1001,6 +1014,26 @@ function formatSheetDate(val) {
             const m = String(dateObj.getMonth() + 1).padStart(2, '0');
             const d = String(dateObj.getDate()).padStart(2, '0');
             return `${y}-${m}-${d}`;
+        }
+
+        // صياغة العدد مع معدوده بالعربية الفصيحة (يومان، 5 أيام، 12 يوماً...)
+        const COUNT_NOUNS = {
+            day: { one: 'يوم واحد', two: ['يومان', 'يومين'], few: 'أيام', many: 'يوماً', hundred: 'يوم' },
+            record: { one: 'سجل واحد', two: ['سجلان', 'سجلين'], few: 'سجلات', many: 'سجلاً', hundred: 'سجل' },
+            worker: { one: 'عامل واحد', two: ['عاملان', 'عاملين'], few: 'عمال', many: 'عاملاً', hundred: 'عامل' }
+        };
+
+        function countText(n, noun, genitive = false) {
+            const forms = COUNT_NOUNS[noun];
+            if (n === 1) return forms.one;
+            if (n === 2) return forms.two[genitive ? 1 : 0];
+            const rest = Math.abs(n) % 100;
+            if (rest >= 3 && rest <= 10) return `${n} ${forms.few}`;
+            return `${n} ${rest >= 11 ? forms.many : forms.hundred}`;
+        }
+
+        function remainingText(days) {
+            return days === 0 ? 'تنتهي الصلاحية اليوم' : `المتبقي ${countText(days, 'day')}`;
         }
 
         function getRelativeDateStr(offsetDays) {
@@ -1088,9 +1121,9 @@ function formatSheetDate(val) {
             renderApp();
             if (interactive) {
                 if (removedCount > 0) {
-                    showToast(`تمت إزالة ${removedCount} سجل مكرر! العدد الفعلي الآن ${workers.length} اسم`);
+                    showToast(`تم حذف التكرارات (العدد: ${removedCount})، والعدد الفعلي الآن ${countText(workers.length, 'worker')}`);
                 } else {
-                    showToast(`لا توجد تكرارات؛ القائمة نظيفة (${workers.length} اسم)`);
+                    showToast(`لا توجد سجلات مكررة في القائمة (${countText(workers.length, 'worker')})`);
                 }
             }
             return removedCount;
@@ -1130,7 +1163,7 @@ function formatSheetDate(val) {
                         distributionSafety: ''
                     },
                     driveUrl: '',
-                    notes: 'عامل مشارك - كرت بصلاحية 3 سنوات'
+                    notes: 'عامل مشارك - بطاقة بصلاحية 3 سنوات'
                 },
                 {
                     id: 'sw-2',
@@ -1192,10 +1225,10 @@ function formatSheetDate(val) {
         function getQualificationBadge(status) {
             const normalized = normalizeQualificationStatus(status);
             if (normalized === 'qualified') {
-                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">✅ مؤهل</span>`;
+                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-brand-100 text-brand-800 border border-brand-300">✅ مؤهل</span>`;
             }
             if (normalized === 'tested_card_pending') {
-                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">🪪 اختبر وباقي الكرت</span>`;
+                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">🪪 اجتاز الاختبار وبانتظار البطاقة</span>`;
             }
             return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300">⛔ غير مؤهل</span>`;
         }
@@ -1310,7 +1343,7 @@ function formatSheetDate(val) {
                     iqamaEnd: getRelativeDateStr(65),
                     secCoEnd: '',
                     driveUrl: '',
-                    notes: 'مرفوع بدون تاريخ أجير أو كرت'
+                    notes: 'مسجل دون تاريخ أجير أو بطاقة'
                 }
             ];
         }
@@ -1434,7 +1467,7 @@ function formatSheetDate(val) {
         // ==========================================
         function scheduleCloudPush() {
             clearTimeout(sheetsSyncTimer);
-            setSheetsStatusBadge('جاري الحفظ في Sheets...', 'syncing');
+            setSheetsStatusBadge('جارٍ الحفظ في Sheets...', 'syncing');
             sheetsSyncTimer = setTimeout(() => {
                 pushAllToGoogleSheets(false);
             }, 800);
@@ -1450,19 +1483,19 @@ function formatSheetDate(val) {
                 urlInput.value = sheetsWebAppUrl;
             }
             if (sheetsWebAppUrl) {
-                btn.className = 'px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer';
+                btn.className = 'px-3 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer';
                 label.textContent = 'متصل بـ Sheets ✓';
                 syncNowBtn.classList.remove('hidden');
                 if (statusEl) {
                     statusEl.textContent = 'الحالة: متصل ومُفعّل الحفظ التلقائي مع Google Sheets';
-                    statusEl.className = 'mt-2 text-xs font-bold text-emerald-700';
+                    statusEl.className = 'mt-2 text-xs font-bold text-brand-700';
                 }
             } else {
-                btn.className = 'px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer';
+                btn.className = 'px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer';
                 label.textContent = 'ربط Google Sheets';
                 syncNowBtn.classList.add('hidden');
                 if (statusEl) {
-                    statusEl.textContent = 'الحالة: غير متصل (يعمل على التخزين المحلي للمتصفح)';
+                    statusEl.textContent = 'الحالة: غير متصل (تُحفظ البيانات في هذا المتصفح فقط)';
                     statusEl.className = 'mt-2 text-xs font-bold text-slate-500';
                 }
             }
@@ -1494,7 +1527,7 @@ function formatSheetDate(val) {
             box.select();
             box.setSelectionRange(0, 999999);
             document.execCommand('copy');
-            showToast('تم نسخ كود Google Apps Script بنجاح');
+            showToast('تم نسخ شيفرة Google Apps Script بنجاح');
         }
 
         async function saveSheetsWebAppUrl() {
@@ -1521,14 +1554,14 @@ function formatSheetDate(val) {
 
         async function pushAllToGoogleSheets(manual = false) {
             if (!sheetsWebAppUrl) {
-                if (manual) showToast('يرجى ربط رابط Google Sheets أولاً');
+                if (manual) showToast('يرجى إدخال رابط Google Sheets أولاً');
                 return;
             }
             const stamp = localStorage.getItem(PENDING_KEY);
             try {
                 workers = deduplicateWorkersList(workers).workers;
-                if (manual) showToast('جاري رفع البيانات الحالية إلى Google Sheets...');
-                setSheetsStatusBadge('جاري الحفظ في Sheets...', 'syncing');
+                if (manual) showToast('جارٍ رفع البيانات الحالية إلى Google Sheets...');
+                setSheetsStatusBadge('جارٍ الحفظ في Sheets...', 'syncing');
                 const payload = {
                     workers,
                     settings: {
@@ -1552,13 +1585,13 @@ function formatSheetDate(val) {
                     // لا تُمسح العلامة إذا حدث تعديل جديد أثناء الرفع
                     if (localStorage.getItem(PENDING_KEY) === stamp) localStorage.removeItem(PENDING_KEY);
                     setSheetsStatusBadge('تم الحفظ في Sheets ✓', 'ok');
-                    if (manual) showToast(`تم حفظ ${workers.length} سجل بنجاح في Google Sheets`);
+                    if (manual) showToast(`تم حفظ ${countText(workers.length, 'record', true)} بنجاح في Google Sheets`);
                 } else {
                     setSheetsStatusBadge('تعذر الحفظ', 'error');
                     showToast('لم يتم الحفظ في Google Sheets — التعديل محفوظ على هذا الجهاز فقط');
                 }
             } catch (err) {
-                setSheetsStatusBadge('خطأ اتصال Sheets', 'error');
+                setSheetsStatusBadge('خطأ في الاتصال بـ Sheets', 'error');
                 showToast('تعذر الحفظ في Google Sheets — التعديل محفوظ على هذا الجهاز فقط');
             }
         }
@@ -1571,8 +1604,8 @@ function formatSheetDate(val) {
                 if (localStorage.getItem(PENDING_KEY)) return;
             }
             try {
-                if (manual) showToast('جاري جلب أحدث البيانات من Google Sheets...');
-                setSheetsStatusBadge('جاري التحديث...', 'syncing');
+                if (manual) showToast('جارٍ جلب أحدث البيانات من Google Sheets...');
+                setSheetsStatusBadge('جارٍ التحديث...', 'syncing');
                 const res = await fetch(sheetsWebAppUrl);
                 const data = await res.json();
                 // تعديل تم أثناء الجلب: نُبقي البيانات المحلية
@@ -1589,7 +1622,7 @@ function formatSheetDate(val) {
                                     ? (saved[normalizeIqamaKey(w.iqama) || w.id] || 'active')
                                     : local.get(w.id);
                             });
-                            if (!saved) showToast('كود Apps Script قديم — حدّثه وانشر إصداراً جديداً');
+                            if (!saved) showToast('شيفرة Apps Script قديمة — حدّثها وانشر إصداراً جديداً');
                         }
                         const { workers: deduped, removedCount } = deduplicateWorkersList(data.workers);
                         workers = deduped;
@@ -1615,10 +1648,10 @@ function formatSheetDate(val) {
                         }
                         saveState(removedCount === 0);
                         renderApp();
-                        setSheetsStatusBadge('مُحدّث من Sheets ✓', 'ok');
+                        setSheetsStatusBadge('تم التحديث من Sheets ✓', 'ok');
                         if (manual) {
-                            const extraMsg = removedCount > 0 ? ` (وتم دمج ${removedCount} سجل مكرر تلقائياً)` : '';
-                            showToast(`تم تحميل ${workers.length} سجل من Google Sheets${extraMsg}`);
+                            const extraMsg = removedCount > 0 ? ` (ودُمجت السجلات المكررة تلقائياً، وعددها ${removedCount})` : '';
+                            showToast(`تم تحميل ${countText(workers.length, 'record', true)} من Google Sheets${extraMsg}`);
                         }
                     } else if (manual) {
                         setSheetsStatusBadge('متصل بـ Sheets ✓', 'ok');
@@ -1626,7 +1659,7 @@ function formatSheetDate(val) {
                     }
                 }
             } catch (err) {
-                setSheetsStatusBadge('خطأ اتصال Sheets', 'error');
+                setSheetsStatusBadge('خطأ في الاتصال بـ Sheets', 'error');
                 if (manual) showToast('تعذر الجلب من Google Sheets، تأكد من الرابط وصلاحية النشر');
             }
         }
@@ -1724,9 +1757,9 @@ function formatSheetDate(val) {
             const icon = document.getElementById('iqamaSortIcon');
             if (icon) {
                 if (activeSort === 'iqama_desc') {
-                    icon.className = 'fa-solid fa-arrow-down-wide-short text-amber-600 mr-1';
+                    icon.className = 'fa-solid fa-arrow-down-wide-short text-navy-600 mr-1';
                 } else if (activeSort === 'iqama_asc') {
-                    icon.className = 'fa-solid fa-arrow-up-short-wide text-amber-600 mr-1';
+                    icon.className = 'fa-solid fa-arrow-up-short-wide text-navy-600 mr-1';
                 } else {
                     icon.className = 'fa-solid fa-sort text-slate-400 mr-1';
                 }
@@ -1783,15 +1816,15 @@ function formatSheetDate(val) {
                 return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200">غير محدد</span>`;
             }
             if (days < 0) {
-                return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200">منتهي منذ ${Math.abs(days)} يوم</span>`;
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200">انتهت الصلاحية منذ ${countText(Math.abs(days), 'day', true)}</span>`;
             }
             if (days <= dangerThreshold) {
-                return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">باقي ${days} يوم</span>`;
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">${remainingText(days)}</span>`;
             }
             if (days <= warnThreshold) {
-                return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">باقي ${days} يوم</span>`;
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">${remainingText(days)}</span>`;
             }
-            return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">باقي ${days} يوم</span>`;
+            return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-brand-50 text-brand-700 border border-brand-200">${remainingText(days)}</span>`;
         }
 
         function switchPageTab(tabName) {
@@ -1806,15 +1839,15 @@ function formatSheetDate(val) {
                 if (mainPage) mainPage.classList.add('hidden');
                 if (sharedPage) sharedPage.classList.remove('hidden');
                 if (mainAddBtn) mainAddBtn.classList.add('hidden');
-                if (btnMain) btnMain.className = 'px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition';
-                if (btnShared) btnShared.className = 'px-4 py-1.5 rounded-xl bg-teal-400 text-slate-950 text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-xs cursor-pointer transition';
+                if (btnMain) btnMain.className = 'px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition';
+                if (btnShared) btnShared.className = 'px-4 py-1.5 rounded-xl bg-white text-navy-600 text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-xs cursor-pointer transition';
                 renderSharedWorkersPage();
             } else {
                 if (sharedPage) sharedPage.classList.add('hidden');
                 if (mainPage) mainPage.classList.remove('hidden');
                 if (mainAddBtn) mainAddBtn.classList.remove('hidden');
-                if (btnMain) btnMain.className = 'px-4 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-xs cursor-pointer transition';
-                if (btnShared) btnShared.className = 'px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition';
+                if (btnMain) btnMain.className = 'px-4 py-1.5 rounded-xl bg-white text-navy-600 text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-xs cursor-pointer transition';
+                if (btnShared) btnShared.className = 'px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition';
                 renderApp();
             }
         }
@@ -1878,7 +1911,7 @@ function formatSheetDate(val) {
                 const f = btn.getAttribute('data-filter');
                 const isSelected = (f === 'all' && activeFilters.length === 0) || activeFilters.includes(f);
                 if (isSelected) {
-                    btn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-800 text-white shadow-xs ring-2 ring-amber-400/60 cursor-pointer transition';
+                    btn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-navy-600 text-white shadow-xs ring-2 ring-brand-300 cursor-pointer transition';
                 } else {
                     btn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer transition';
                 }
@@ -1891,7 +1924,7 @@ function formatSheetDate(val) {
                     summaryEl.textContent = 'المعروض: الكل';
                     clearBtn.classList.add('hidden');
                 } else {
-                    summaryEl.textContent = `الفلاتر المحددة: ${activeFilters.length}`;
+                    summaryEl.textContent = `خيارات التصفية المحددة: ${activeFilters.length}`;
                     clearBtn.classList.remove('hidden');
                 }
             }
@@ -1920,7 +1953,7 @@ function formatSheetDate(val) {
                     if (!hay.includes(search)) return false;
                 }
 
-                // استثناء الكفالة الخارجية يُطبّق على أي فلاتر أخرى محددة
+                // استثناء الكفالة الخارجية يُطبّق مع أي خيارات تصفية أخرى محددة
                 if (activeFilters.includes('external') && evalInfo.isExternal) return false;
                 const others = activeFilters.filter(fk => fk !== 'external');
                 if (others.length === 0) return true;
@@ -1940,7 +1973,7 @@ function formatSheetDate(val) {
             tbody.innerHTML = filtered.map(({ worker: w, combinedSerial, evalInfo }) => {
                 const driveInfo = getDriveLinkForWorker(w, combinedSerial);
                 const roleLabel = w.role === 'admin'
-                    ? `<span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">إداري</span>`
+                    ? `<span class="text-[11px] font-bold text-navy-700 bg-navy-50 border border-navy-200 px-2 py-0.5 rounded-md">إداري</span>`
                     : `<span class="text-[11px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">عامل</span>`;
 
                 const bloodLabel = w.bloodType
@@ -1948,10 +1981,10 @@ function formatSheetDate(val) {
                     : '';
 
                 const cardStatusBadgeMap = {
-                    pulled: `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-orange-100 text-orange-900 border border-orange-300">📤 سُحب الكرت</span>`,
-                    delivered: `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-teal-100 text-teal-900 border border-teal-300">🤝 سُلم الكرت</span>`,
-                    request_raised: `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-sky-100 text-sky-900 border border-sky-300">📨 رُفع الطلب</span>`,
-                    active: `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">نشط</span>`
+                    pulled: `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-orange-100 text-orange-900 border border-orange-300">📤 سُحبت البطاقة</span>`,
+                    delivered: `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-brand-100 text-brand-900 border border-brand-300">🤝 سُلّمت البطاقة</span>`,
+                    request_raised: `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-navy-100 text-navy-900 border border-navy-300">📨 رُفع الطلب</span>`,
+                    active: `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">نشطة</span>`
                 };
                 const cardStatusBadge = cardStatusBadgeMap[evalInfo.cardStatus] || cardStatusBadgeMap.active;
 
@@ -1959,40 +1992,40 @@ function formatSheetDate(val) {
                 if (evalInfo.isExternal) {
                     recommendationHTML = `
                         <div class="space-y-1">
-                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-violet-100 text-violet-800 border border-violet-200">
-                                <i class="fa-solid fa-building"></i> كفالة خارجية (متابعة إقامة فقط)
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-navy-100 text-navy-800 border border-navy-200">
+                                <i class="fa-solid fa-building"></i> كفالة خارجية (متابعة الإقامة فقط)
                             </span>
-                            ${evalInfo.iqamaAlert ? `<div class="text-[11px] font-bold text-rose-700">⚠️ تنبيه: الإقامة تنتهي خلال شهر!</div>` : ''}
+                            ${evalInfo.iqamaAlert ? `<div class="text-[11px] font-bold text-rose-700">${evalInfo.iqamaDays < 0 ? '⚠️ تنبيه: الإقامة منتهية!' : '⚠️ تنبيه: الإقامة تنتهي خلال شهر!'}</div>` : ''}
                         </div>`;
                 } else {
                     const alerts = [];
                     if (evalInfo.cardPullAlert) {
-                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-extrabold animate-pulse">🚨 اسحب الكرت فوراً قبل الغرامة!</div>`);
+                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-extrabold animate-pulse">🚨 اسحب البطاقة فوراً قبل الغرامة!</div>`);
                     } else if (evalInfo.isRenewalInProgress) {
                         const stepLabel = evalInfo.cardStatus === 'pulled'
-                            ? 'تم سحب الكرت — الخطوة التالية: تسليم الكرت'
+                            ? 'تم سحب البطاقة — الخطوة التالية: تسليم البطاقة'
                             : (evalInfo.cardStatus === 'delivered'
-                                ? 'تم تسليم الكرت — الخطوة التالية: رفع الطلب'
-                                : 'تم رفع الطلب — بانتظار صدور الكرت الجديد');
-                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-sky-50 text-sky-900 border border-sky-200 text-[11px] font-extrabold">🛑 الإنذار متوقف • ${stepLabel}</div>`);
+                                ? 'تم تسليم البطاقة — الخطوة التالية: رفع الطلب'
+                                : 'تم رفع الطلب — بانتظار صدور البطاقة الجديدة');
+                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-navy-50 text-navy-900 border border-navy-200 text-[11px] font-extrabold">🛑 الإنذار متوقف • ${stepLabel}</div>`);
                     } else if (evalInfo.cardWarningAlert) {
-                        alerts.push(`<div class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-[11px] font-bold">⚡ تنبيه: الكرت ينتهي خلال 3 أسابيع</div>`);
+                        alerts.push(`<div class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-[11px] font-bold">⚡ تنبيه: البطاقة تنتهي خلال 3 أسابيع</div>`);
                     }
 
                     if (evalInfo.ajeerShorterThanIqama) {
-                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-amber-100 text-amber-950 border border-amber-300 text-[11px] font-extrabold">📄 الإقامة أطول (${evalInfo.iqamaDays}ي) من أجير (${evalInfo.ajeerDays}ي) — يُنصح بإلغاء أجير وإصدار جديد (20 ر.س / حتى 180 يوم)</div>`);
+                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-amber-100 text-amber-950 border border-amber-300 text-[11px] font-extrabold">📄 مدة الإقامة (${countText(evalInfo.iqamaDays, 'day')}) أطول من مدة عقد أجير (${countText(evalInfo.ajeerDays, 'day')}) — يُنصح بإلغاء العقد وإصدار عقد جديد (20 ر.س، حتى 180 يوماً)</div>`);
                     }
 
                     if (w.firstIssue) {
-                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-sky-100 text-sky-900 border border-sky-200 text-[11px] font-extrabold">🆕 إصدار لأول مرة ${w.bloodType ? `• فصيلة الدم: ${escapeHTML(w.bloodType)}` : ''}</div>`);
+                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-navy-100 text-navy-900 border border-navy-200 text-[11px] font-extrabold">🆕 إصدار لأول مرة ${w.bloodType ? `• فصيلة الدم: ${escapeHTML(w.bloodType)}` : ''}</div>`);
                     }
 
                     if (evalInfo.missingAjeerOrCard) {
-                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold">❓ بيانات أجير أو كرت غير محددة</div>`);
+                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold">❓ بيانات أجير أو البطاقة غير محددة</div>`);
                     } else if (evalInfo.hasEnoughDuration) {
-                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-extrabold">✅ جاهز للتجديد (${CARD_COST} ريال) — صلاحية ${evalInfo.maxNewCardDays} يوم</div>`);
+                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-brand-100 text-brand-900 border border-brand-200 text-[11px] font-extrabold">✅ جاهز للتجديد (${CARD_COST} ر.س) — الصلاحية ${countText(evalInfo.maxNewCardDays, 'day')}</div>`);
                     } else {
-                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-300 text-[11px] font-extrabold">⏳ لا تجدد الكرت الآن (توفير ${CARD_COST} ريال) — جدد الإقامة/أجير أولاً (${evalInfo.maxNewCardDays} يوم فقط)</div>`);
+                        alerts.push(`<div class="px-2 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-300 text-[11px] font-extrabold">⏳ لا تجدّد البطاقة الآن (توفير ${CARD_COST} ر.س) — جدّد الإقامة أو عقد أجير أولاً (${evalInfo.maxNewCardDays < 0 ? 'المدة منتهية' : remainingText(evalInfo.maxNewCardDays)})</div>`);
                     }
                     recommendationHTML = `<div class="space-y-1">${alerts.join('')}</div>`;
                 }
@@ -2000,11 +2033,12 @@ function formatSheetDate(val) {
                 return `
                     <tr class="hover:bg-slate-50/90 transition align-top ${evalInfo.cardPullAlert ? 'bg-rose-50/40' : ''}">
                         <td class="py-3 px-3 whitespace-nowrap">
-                            <span dir="ltr" class="inline-block px-2.5 py-1 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-900 font-extrabold text-xs font-mono">${combinedSerial}</span>
+                            <span dir="ltr" class="inline-block px-2.5 py-1 rounded-xl bg-navy-50 border border-navy-200 text-navy-900 font-extrabold text-xs font-mono">${combinedSerial}</span>
                         </td>
                         <td class="py-3 px-3">
                             <div class="font-extrabold text-slate-900 text-sm">${escapeHTML(w.name)}</div>
-                            <div class="text-xs text-slate-500 font-mono mt-0.5">إقامة: <strong class="text-slate-700">${escapeHTML(w.iqama)}</strong> ${w.empId ? `• وظيفي: <strong class="text-slate-700">${escapeHTML(w.empId)}</strong>` : ''}</div>
+                            <div class="text-xs text-slate-500 mt-0.5 whitespace-nowrap">الإقامة: <strong class="text-slate-700 font-mono">${escapeHTML(w.iqama)}</strong></div>
+                                ${w.empId ? `<div class="text-xs text-slate-500 mt-0.5 whitespace-nowrap">الرقم الوظيفي: <strong class="text-slate-700 font-mono">${escapeHTML(w.empId)}</strong></div>` : ''}
                             ${w.notes ? `<div class="text-[11px] text-slate-500 mt-1"><i class="fa-regular fa-note-sticky ml-1"></i>${escapeHTML(w.notes)}</div>` : ''}
                         </td>
                         <td class="py-3 px-3 space-y-1">
@@ -2014,32 +2048,32 @@ function formatSheetDate(val) {
                         <td class="py-3 px-3 whitespace-nowrap">
                             <div class="text-xs font-bold text-slate-700 font-mono">${w.iqamaEnd || '—'}</div>
                             <div class="mt-1">${formatDaysBadge(evalInfo.iqamaDays, 30, 10)}</div>
-                            <button type="button" onclick="extendIqamaQuarter('${w.id}')" class="mt-1.5 text-[11px] font-bold text-blue-700 hover:underline flex items-center gap-1 cursor-pointer">
-                                <i class="fa-solid fa-plus"></i> تجديد 90 يوم هجري (→ ميلادي)
+                            <button type="button" onclick="extendIqamaQuarter('${w.id}')" title="يُحسب التاريخ الميلادي الموافق تلقائياً" class="mt-1.5 text-[11px] font-bold text-navy-700 hover:underline flex items-center gap-1 cursor-pointer">
+                                <i class="fa-solid fa-plus"></i> تجديد 90 يوماً هجرياً
                             </button>
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap">
                             ${evalInfo.isExternal
-                                ? `<span class="text-xs font-bold text-violet-600 bg-violet-50 px-2 py-0.5 rounded-lg">لا ينطبق</span>`
+                                ? `<span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg">لا ينطبق</span>`
                                 : `<div class="text-xs font-bold text-slate-700 font-mono">${w.ajeerEnd || '—'}</div>
                                    <div class="mt-1">${formatDaysBadge(evalInfo.ajeerDays, 30, 10)}</div>
-                                   ${evalInfo.ajeerShorterThanIqama ? `<button type="button" onclick="issueNewAjeerContract('${w.id}')" class="mt-1.5 text-[11px] font-bold text-amber-800 hover:underline flex items-center gap-1 cursor-pointer"><i class="fa-solid fa-file-circle-plus"></i> إصدار أجير جديد (180ي / 20 ر.س)</button>` : ''}`
+                                   ${evalInfo.ajeerShorterThanIqama ? `<button type="button" onclick="issueNewAjeerContract('${w.id}')" class="mt-1.5 text-[11px] font-bold text-amber-800 hover:underline flex items-center gap-1 cursor-pointer"><i class="fa-solid fa-file-circle-plus"></i> إصدار عقد أجير جديد (180 يوماً، 20 ر.س)</button>` : ''}`
                             }
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap">
                             ${evalInfo.isExternal
-                                ? `<span class="text-xs font-bold text-violet-600 bg-violet-50 px-2 py-0.5 rounded-lg">لا ينطبق</span>`
+                                ? `<span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg">لا ينطبق</span>`
                                 : `<div class="text-xs font-bold text-slate-700 font-mono">${w.secCoEnd || '—'}</div>
                                    <div class="mt-1 flex flex-wrap items-center gap-1">${formatDaysBadge(evalInfo.secCoDays, 21, 7)}${cardStatusBadge}</div>
                                    <div class="mt-1.5 flex flex-wrap items-center gap-2">
                                        <select onchange="updateWorkerCardStatus('${w.id}', this.value)" class="text-[11px] font-bold bg-slate-100 border border-slate-300 rounded-lg px-1.5 py-0.5 text-slate-700 cursor-pointer focus:outline-none">
-                                           <option value="active" ${evalInfo.cardStatus === 'active' ? 'selected' : ''}>حالة: نشط</option>
-                                           <option value="pulled" ${evalInfo.cardStatus === 'pulled' ? 'selected' : ''}>1. سُحب الكرت (وقف الإنذار)</option>
-                                           <option value="delivered" ${evalInfo.cardStatus === 'delivered' ? 'selected' : ''}>2. سُلم الكرت</option>
+                                           <option value="active" ${evalInfo.cardStatus === 'active' ? 'selected' : ''}>الحالة: نشطة</option>
+                                           <option value="pulled" ${evalInfo.cardStatus === 'pulled' ? 'selected' : ''}>1. سُحبت البطاقة (إيقاف الإنذار)</option>
+                                           <option value="delivered" ${evalInfo.cardStatus === 'delivered' ? 'selected' : ''}>2. سُلّمت البطاقة</option>
                                            <option value="request_raised" ${evalInfo.cardStatus === 'request_raised' ? 'selected' : ''}>3. رُفع الطلب</option>
-                                           <option value="issued">4. صدر كرت جديد (تجديد تلقائي)</option>
+                                           <option value="issued">4. صدرت بطاقة جديدة (تجديد تلقائي)</option>
                                        </select>
-                                       ${evalInfo.hasEnoughDuration ? `<button type="button" onclick="renewSecCoCard('${w.id}')" class="text-[11px] font-bold text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer"><i class="fa-solid fa-rotate"></i> تجديد الكرت</button>` : ''}
+                                       ${evalInfo.hasEnoughDuration ? `<button type="button" onclick="renewSecCoCard('${w.id}')" class="text-[11px] font-bold text-brand-700 hover:underline flex items-center gap-1 cursor-pointer"><i class="fa-solid fa-rotate"></i> تجديد البطاقة</button>` : ''}
                                    </div>`
                             }
                         </td>
@@ -2048,7 +2082,7 @@ function formatSheetDate(val) {
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap text-center">
                             <div class="flex items-center justify-center gap-1.5">
-                                <a href="${driveInfo.url}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl ${driveInfo.isDirect ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'} text-xs font-bold flex items-center gap-1 transition" title="${driveInfo.isDirect ? 'فتح مجلد العامل المباشر على Drive' : 'بحث تلقائي عن ملفات العامل في Google Drive'}">
+                                <a href="${driveInfo.url}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl ${driveInfo.isDirect ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-brand-50 text-brand-800 border border-brand-200 hover:bg-brand-100'} text-xs font-bold flex items-center gap-1 transition" title="${driveInfo.isDirect ? 'فتح مجلد العامل على Drive مباشرة' : 'بحث تلقائي عن ملفات العامل في Google Drive'}">
                                     <i class="fa-brands fa-google-drive"></i>
                                     <span>Drive</span>
                                 </a>
@@ -2139,7 +2173,7 @@ function formatSheetDate(val) {
             populateSponsorshipSelect(val);
             handleSponsorshipChange();
             inp.value = '';
-            showToast(`تمت إضافة "${val}" لقائمة الكفالات`);
+            showToast(`تمت إضافة "${val}" إلى قائمة الكفالات`);
         }
 
         function removeSelectedSponsorshipOption() {
@@ -2167,7 +2201,7 @@ function formatSheetDate(val) {
 
             if (previousSponsorshipInModal === 'كفالة خارجية' && !isExternal) {
                 document.getElementById('wFirstIssue').checked = true;
-                showToast('تم تفعيل "إصدار لأول مرة" تلقائياً للانتقال من كفالة خارجية');
+                showToast('تم تفعيل "إصدار لأول مرة" تلقائياً بسبب الانتقال من كفالة خارجية');
             }
             previousSponsorshipInModal = current;
         }
@@ -2262,7 +2296,7 @@ function formatSheetDate(val) {
                 const idx = workers.findIndex(w => w.id === id);
                 if (idx >= 0) workers[idx] = record;
                 showToast(selectedCardStatus === 'issued'
-                    ? `تم إصدار كرت جديد وتحديث تاريخه تلقائياً إلى ${record.secCoEnd}`
+                    ? `تم إصدار بطاقة جديدة وتحديث تاريخها تلقائياً إلى ${record.secCoEnd}`
                     : 'تم تحديث بيانات العامل بنجاح');
             } else {
                 const dupIdx = workers.findIndex(w => normalizeIqamaKey(w.iqama) === cleanIqama);
@@ -2339,7 +2373,7 @@ function formatSheetDate(val) {
             w.ajeerEnd = getRelativeDateStr(grantDays);
             saveState();
             renderApp();
-            showToast(`تم إصدار عقد أجير جديد لـ ${w.name} لمدة ${grantDays} يوم (20 ريال — الحد الأقصى 180 يوم)`);
+            showToast(`تم إصدار عقد أجير جديد لـ ${w.name} لمدة ${countText(grantDays, 'day', true)} (20 ر.س، والحد الأقصى 180 يوماً)`);
         }
 
         function computeIssuedSecCoCardExpiry(w) {
@@ -2376,8 +2410,8 @@ function formatSheetDate(val) {
                 saveState();
                 renderApp();
                 showToast(newExpiry
-                    ? `صدر كرت جديد لـ ${w.name} — تم تجديد تاريخ الكرت تلقائياً حتى ${newExpiry} (بحد أقصى 180 يوم لأجير)`
-                    : `تم تسجيل صدور كرت جديد لـ ${w.name} وإعادته إلى نشط`);
+                    ? `صدرت بطاقة جديدة لـ ${w.name} — تم تجديد تاريخ البطاقة تلقائياً حتى ${newExpiry} (بحد أقصى 180 يوماً لعقد أجير)`
+                    : `تم تسجيل صدور بطاقة جديدة لـ ${w.name} وإعادة حالتها إلى نشطة`);
                 return;
             }
 
@@ -2385,12 +2419,12 @@ function formatSheetDate(val) {
             saveState();
             renderApp();
             const labelMap = {
-                active: 'نشط',
-                pulled: 'سُحب الكرت (تم إيقاف الإنذار)',
-                delivered: 'سُلم الكرت',
+                active: 'نشطة',
+                pulled: 'سُحبت البطاقة (تم إيقاف الإنذار)',
+                delivered: 'سُلّمت البطاقة',
                 request_raised: 'رُفع الطلب'
             };
-            showToast(`تم تحديث حالة كرت ${w.name} إلى: ${labelMap[w.cardStatus]}`);
+            showToast(`تم تحديث حالة بطاقة ${w.name} إلى: ${labelMap[w.cardStatus]}`);
         }
 
         function renewSecCoCard(id) {
@@ -2398,7 +2432,7 @@ function formatSheetDate(val) {
             if (!w) return;
             const evalInfo = evaluateWorker(w);
             if (evalInfo.ajeerShorterThanIqama) {
-                showToast(`تنبيه: إقامة ${w.name} (${evalInfo.iqamaDays} يوم) أطول من أجير (${evalInfo.ajeerDays} يوم) — يُنصح بإلغاء أجير وإصدار جديد بـ 20 ريال (حتى 180 يوم) قبل تجديد الكرت`);
+                showToast(`تنبيه: مدة إقامة ${w.name} (${countText(evalInfo.iqamaDays, 'day')}) أطول من مدة عقد أجير (${countText(evalInfo.ajeerDays, 'day')}) — يُنصح بإلغاء العقد وإصدار عقد جديد بقيمة 20 ر.س (حتى 180 يوماً) قبل تجديد البطاقة`);
             }
             const newExpiry = computeIssuedSecCoCardExpiry(w);
             if (!newExpiry) return;
@@ -2407,7 +2441,7 @@ function formatSheetDate(val) {
             w.firstIssue = false;
             saveState();
             renderApp();
-            showToast(`تم تجديد كرت سكيكو لـ ${w.name} حتى ${newExpiry}`);
+            showToast(`تم تجديد بطاقة سكيكو لـ ${w.name} حتى ${newExpiry}`);
         }
 
         function exportEligibleRenewalsCSV() {
@@ -2416,7 +2450,7 @@ function formatSheetDate(val) {
                 .filter(({ evalInfo }) => !evalInfo.isExternal && evalInfo.hasEnoughDuration);
 
             if (eligible.length === 0) {
-                showToast('لا يوجد عاملون لديهم مدة كافية حالياً للتصدير');
+                showToast('لا يوجد حالياً عمال لديهم مدة كافية للتصدير');
                 return;
             }
 
@@ -2430,7 +2464,7 @@ function formatSheetDate(val) {
             ]);
 
             downloadCSVFile([headers, ...rows], `قائمة_تجديد_بطاقات_سكيكو_${formatDateToISO(new Date())}.csv`);
-            showToast(`تم تصدير ${eligible.length} عامل مستحق لتجديد البطاقة`);
+            showToast(`تم تصدير قائمة المستحقين لتجديد البطاقة (العدد: ${eligible.length})`);
         }
 
         function downloadSampleCSV() {
@@ -2445,15 +2479,15 @@ function formatSheetDate(val) {
                 'إصدار_لأول_مرة',
                 'نهاية_الإقامة',
                 'نهاية_عقد_أجير',
-                'نهاية_كرت_سكيكو',
+                'نهاية_بطاقة_سكيكو',
                 'رابط_Drive',
                 'ملاحظات'
             ];
             const sampleRows = [
                 ['C', 'عبد الرحمن صالح الغامدي', '2411223344', 'EMP-201', 'O+', 'إداري', 'كفالة المؤسسة', 'لا', getRelativeDateStr(80), getRelativeDateStr(140), getRelativeDateStr(10), '', 'مثال لموظف إداري'],
-                ['A', 'يوسف ناصر العتيبي', '2455443322', 'EMP-202', 'A+', 'عامل', 'كفالة المؤسسة', 'نعم', getRelativeDateStr(90), getRelativeDateStr(160), '', '', 'إصدار لأول مرة بدون كرت سابق'],
-                ['O', 'فهد سالم الحربي', '2499887766', 'EMP-203', 'B-', 'عامل', 'كفالة خارجية', 'لا', getRelativeDateStr(45), '', '', '', 'كفالة خارجية بدون أجير أو كرت'],
-                ['A', 'ماجد عمر الشمري', '2466778899', 'EMP-204', 'AB+', 'عامل', 'كفالة المؤسسة', 'لا', getRelativeDateStr(70), '', '', '', 'بدون تاريخ أجير أو كرت حالياً']
+                ['A', 'يوسف ناصر العتيبي', '2455443322', 'EMP-202', 'A+', 'عامل', 'كفالة المؤسسة', 'نعم', getRelativeDateStr(90), getRelativeDateStr(160), '', '', 'إصدار لأول مرة دون بطاقة سابقة'],
+                ['O', 'فهد سالم الحربي', '2499887766', 'EMP-203', 'B-', 'عامل', 'كفالة خارجية', 'لا', getRelativeDateStr(45), '', '', '', 'كفالة خارجية دون أجير أو بطاقة'],
+                ['A', 'ماجد عمر الشمري', '2466778899', 'EMP-204', 'AB+', 'عامل', 'كفالة المؤسسة', 'لا', getRelativeDateStr(70), '', '', '', 'دون تاريخ أجير أو بطاقة حالياً']
             ];
 
             downloadCSVFile([headers, ...sampleRows], 'نموذج_بيانات_العمالة_التجريبي.csv');
@@ -2492,9 +2526,9 @@ function formatSheetDate(val) {
 
         function formatRemainingDaysLabel(days) {
             if (days === null || days === undefined) return 'غير محدد';
-            if (days < 0) return `منتهي منذ ${Math.abs(days)} يوم`;
-            if (days === 0) return 'ينتهي اليوم (0 يوم)';
-            return `${days} يوم`;
+            if (days < 0) return `انتهت الصلاحية منذ ${countText(Math.abs(days), 'day', true)}`;
+            if (days === 0) return 'تنتهي الصلاحية اليوم';
+            return countText(days, 'day');
         }
 
         function getUnifiedRenewalRecommendation(info, threshold) {
@@ -2503,13 +2537,13 @@ function formatSheetDate(val) {
             const ajeerNeeds = ajeerMissing || info.ajeerDays < threshold || info.ajeerShorterThanIqama;
             const ajeerText = ajeerMissing
                 ? 'إصدار عقد أجير (لا يوجد تاريخ مسجل)'
-                : 'تجديد عقد أجير (أقصى 180 يوم / 20 ر.س)';
+                : 'تجديد عقد أجير (بحد أقصى 180 يوماً، 20 ر.س)';
 
             if (iqamaNeeds && ajeerNeeds) {
-                return { text: `تجديد الإقامة (90 يوم هجري) + ${ajeerText} قبل إصدار البطاقة`, badgeClass: 'bg-rose-100 text-rose-900 border-rose-300' };
+                return { text: `تجديد الإقامة (90 يوماً هجرياً) و${ajeerText} قبل إصدار البطاقة`, badgeClass: 'bg-rose-100 text-rose-900 border-rose-300' };
             }
             if (iqamaNeeds) {
-                return { text: 'تجديد الإقامة (90 يوم هجري) قبل إصدار البطاقة', badgeClass: 'bg-amber-100 text-amber-950 border-amber-300' };
+                return { text: 'تجديد الإقامة (90 يوماً هجرياً) قبل إصدار البطاقة', badgeClass: 'bg-amber-100 text-amber-950 border-amber-300' };
             }
             if (ajeerNeeds) {
                 return { text: `${ajeerText} قبل إصدار البطاقة`, badgeClass: 'bg-orange-100 text-orange-950 border-orange-300' };
@@ -2521,9 +2555,9 @@ function formatSheetDate(val) {
             const horizonDays = Number(document.getElementById('reportPeriodSelect')?.value || 15);
             const periodLabel = horizonDays === 7
                 ? 'أسبوعي (7 أيام)'
-                : (horizonDays === 15 ? 'نصف شهري (15 يوماً)' : (horizonDays === 30 ? 'شهري (30 يوماً)' : 'كل المحتاجين للتجديد'));
+                : (horizonDays === 15 ? 'نصف شهري (15 يوماً)' : (horizonDays === 30 ? 'شهري (30 يوماً)' : 'كل من يحتاج إلى التجديد'));
             const customTitle = (document.getElementById('customReportTitleInput')?.value || 'تقرير تجديد الإقامات وعقود أجير').trim();
-            const reportFullName = `${customTitle} — (${periodLabel})`;
+            const reportFullName = `${customTitle} — ${periodLabel}`;
             const issueDate = formatDateToISO(new Date());
 
             if (document.getElementById('reportModalHeaderTitle')) {
@@ -2597,8 +2631,8 @@ function formatSheetDate(val) {
             }
             if (document.getElementById('reportSavingsBreakdown')) {
                 document.getElementById('reportSavingsBreakdown').textContent = savedCardsCount > 0
-                    ? `تم رصد ${savedCardsCount} حالة تتطلب تجديد الإقامة أو عقد أجير أولاً قبل إصدار كرت سكيكو (${savedCardsCount} × ${CARD_COST} ر.س = ${totalExpectedSavings} ر.س توفير من رسوم الإصدار المبكر بمدة قصيرة).`
-                    : `0 حالة مؤجلة حالياً ضمن الفترة المحددة (${periodLabel}) — أي حالة تتطلب تجديد الإقامة أو أجير قبل الكرت تُحتسب تلقائياً (${CARD_COST} ر.س لكل بطاقة).`;
+                    ? `عدد الحالات التي تتطلب تجديد الإقامة أو عقد أجير قبل إصدار بطاقة سكيكو: ${savedCardsCount} (${savedCardsCount} × ${CARD_COST} ر.س = ${totalExpectedSavings} ر.س توفير من رسوم الإصدار المبكر بمدة قصيرة).`
+                    : `لا توجد حالات مؤجلة حالياً ضمن الفترة المحددة (${periodLabel}) — كل حالة تتطلب تجديد الإقامة أو عقد أجير قبل البطاقة تُحتسب تلقائياً (${CARD_COST} ر.س لكل بطاقة).`;
             }
 
             latestUnifiedReportExport = [
@@ -2612,7 +2646,7 @@ function formatSheetDate(val) {
                     'المدة_المتبقية_للإقامة',
                     'تاريخ_انتهاء_أجير',
                     'المدة_المتبقية_في_عقد_أجير',
-                    'التوصية_بتجديد_أيهما'
+                    'التوصية_بالتجديد'
                 ],
                 ...reportItems.map(item => [
                     item.name,
@@ -2626,8 +2660,8 @@ function formatSheetDate(val) {
                 [],
                 [
                     'التوفير المتوقع من التجديد قبل إصدار بطاقات سكيكو',
-                    `${totalExpectedSavings} ريال سعودي`,
-                    `(${savedCardsCount} بطاقة × ${CARD_COST} ريال)`
+                    `${totalExpectedSavings} ر.س`,
+                    `(عدد البطاقات ${savedCardsCount} × ${CARD_COST} ر.س)`
                 ]
             ];
 
@@ -2647,7 +2681,7 @@ function formatSheetDate(val) {
                         `${idx + 1}. الاسم: ${item.name} | الإقامة: ${item.iqama}`,
                         `   - انتهاء الإقامة: ${item.iqamaEnd} (المدة المتبقية: ${item.iqamaRemainingText})`,
                         `   - انتهاء أجير: ${item.ajeerEnd} (المدة المتبقية في عقد أجير: ${item.ajeerRemainingText})`,
-                        `   - التوصية بتجديد أيهما: ${item.recommendation}`,
+                        `   - التوصية بالتجديد: ${item.recommendation}`,
                         ``
                     );
                 });
@@ -2655,7 +2689,7 @@ function formatSheetDate(val) {
 
             textLines.push(
                 `----------------------------------------------------`,
-                `التوفير المتوقع من التجديد قبل إصدار بطاقات سكيكو: ${totalExpectedSavings} ريال سعودي (${savedCardsCount} بطاقة × ${CARD_COST} ريال)`,
+                `التوفير المتوقع من التجديد قبل إصدار بطاقات سكيكو: ${totalExpectedSavings} ر.س (عدد البطاقات ${savedCardsCount} × ${CARD_COST} ر.س)`,
                 `----------------------------------------------------`
             );
 
@@ -2682,7 +2716,7 @@ function formatSheetDate(val) {
                 buildPeriodicReportData();
             }
             const horizonDays = Number(document.getElementById('reportPeriodSelect')?.value || 15);
-            downloadCSVFile(latestUnifiedReportExport, `تقرير_تجديد_الاقامات_${horizonDays}يوم_${formatDateToISO(new Date())}.csv`);
+            downloadCSVFile(latestUnifiedReportExport, `تقرير_تجديد_الإقامات_${horizonDays >= 9999 ? 'الكل' : horizonDays + '_يوماً'}_${formatDateToISO(new Date())}.csv`);
             showToast('تم تصدير جدول التقرير الموحد بنجاح');
         }
 
@@ -2696,8 +2730,8 @@ function formatSheetDate(val) {
             { value: 'bloodType', label: '🩸 فصيلة الدم' },
             { value: 'iqamaEnd', label: '🪪 تاريخ نهاية الإقامة' },
             { value: 'ajeerEnd', label: '📄 تاريخ نهاية عقد أجير' },
-            { value: 'secCoEnd', label: '⚡ تاريخ نهاية كرت سكيكو' },
-            { value: 'cardStatus', label: '📌 حالة الكرت (سُحب / رُفع الطلب)' },
+            { value: 'secCoEnd', label: '⚡ تاريخ نهاية بطاقة سكيكو' },
+            { value: 'cardStatus', label: '📌 حالة البطاقة (سُحبت / رُفع الطلب)' },
             { value: 'empId', label: '🆔 الرقم الوظيفي' },
             { value: 'sponsorship', label: '🏢 نوع الكفالة' },
             { value: 'role', label: '👔 الصفة (إداري / عامل)' },
@@ -2720,7 +2754,7 @@ function formatSheetDate(val) {
             if (/اسم|name|employee\s*name|worker/.test(h)) return 'name';
             if (/اجير|أجير|ajeer/.test(h)) return 'ajeerEnd';
             if (/سكيكو|كرت|بطاق|sec|card|permit/.test(h) && !/حالة|status/.test(h)) return 'secCoEnd';
-            if (/حالة.*كرت|card.*status/.test(h)) return 'cardStatus';
+            if (/حالة.*(كرت|بطاق)|card.*status/.test(h)) return 'cardStatus';
             if (/اقام|إقام|iqama|هوية/.test(h) && /تاريخ|انتهاء|نهاية|end|exp/.test(h)) return 'iqamaEnd';
             if (/وظيف|emp|badge|رقم\s*العمل/.test(h)) return 'empId';
             if (/كفال|كفيل|sponsorship|sponsor/.test(h)) return 'sponsorship';
@@ -2852,7 +2886,7 @@ function formatSheetDate(val) {
                 smartColumnMapping[colIdx] = guess;
             });
 
-            document.getElementById('smartMapperFileInfo').textContent = `الملف: ${fileLabel} • إجمالي الصفوف: ${smartRows.length} • قاعدة البرنامج الحالية: ${workers.length} عامل`;
+            document.getElementById('smartMapperFileInfo').textContent = `الملف: ${fileLabel} • إجمالي الصفوف: ${smartRows.length} • المسجلون في البرنامج: ${countText(workers.length, 'worker')}`;
             renderSmartMapperColumns();
             toggleSmartNewRecordsPanel();
             refreshSmartMapperPreview();
@@ -2907,11 +2941,11 @@ function formatSheetDate(val) {
                 ).join('');
 
                 return `
-                    <tr class="${currentTarget !== 'ignore' ? 'bg-amber-50/40' : ''}">
+                    <tr class="${currentTarget !== 'ignore' ? 'bg-navy-50' : ''}">
                         <td class="py-2.5 px-3 font-extrabold text-slate-800">${escapeHTML(header)}</td>
                         <td class="py-2.5 px-3 text-slate-500 font-mono text-[11px] max-w-[230px] truncate" title="${escapeHTML(samples)}">${escapeHTML(samples)}</td>
                         <td class="py-2.5 px-3">
-                            <select onchange="updateSmartColumnMapping(${colIdx}, this.value)" class="w-full px-2.5 py-1.5 rounded-lg border ${currentTarget !== 'ignore' ? 'border-amber-400 bg-white font-bold text-slate-900' : 'border-slate-200 bg-slate-50 text-slate-600'} text-xs focus:outline-none">
+                            <select onchange="updateSmartColumnMapping(${colIdx}, this.value)" class="w-full px-2.5 py-1.5 rounded-lg border ${currentTarget !== 'ignore' ? 'border-navy-400 bg-white font-bold text-slate-900' : 'border-slate-200 bg-slate-50 text-slate-600'} text-xs focus:outline-none">
                                 ${optionsHtml}
                             </select>
                         </td>
@@ -2958,7 +2992,7 @@ function formatSheetDate(val) {
                 newCandidates.push({
                     key,
                     iqama,
-                    name: m.name || 'بدون اسم',
+                    name: m.name || 'دون اسم',
                     bloodType: m.bloodType || '—',
                     iqamaEnd: normalizeDateValue(m.iqamaEnd) || '—',
                     ajeerEnd: normalizeDateValue(m.ajeerEnd) || '—',
@@ -2972,9 +3006,9 @@ function formatSheetDate(val) {
             }
 
             tbody.innerHTML = newCandidates.map(item => `
-                <tr class="${item.checked ? 'bg-sky-50/50' : 'opacity-60'}">
+                <tr class="${item.checked ? 'bg-navy-50/50' : 'opacity-60'}">
                     <td class="py-2 px-2.5 text-center">
-                        <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleNewRecordCheckbox('${item.key}', this.checked)" class="w-4 h-4 rounded text-sky-600 cursor-pointer" />
+                        <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleNewRecordCheckbox('${item.key}', this.checked)" class="w-4 h-4 rounded text-navy-600 cursor-pointer" />
                     </td>
                     <td class="py-2 px-2.5 font-mono font-bold text-slate-800">${escapeHTML(item.iqama)}</td>
                     <td class="py-2 px-2.5 font-bold text-slate-900">${escapeHTML(item.name)}</td>
@@ -3028,9 +3062,9 @@ function formatSheetDate(val) {
 
             const badge = document.getElementById('smartMatchStatsBadge');
             if (mode === 'update_existing_only') {
-                badge.textContent = `سيتم تحديث ${matchedCount} عامل مطابق برقم الإقامة (وتجاهل ${newCount} جديد)`;
+                badge.textContent = `سيُحدَّث المطابقون برقم الإقامة: ${matchedCount} • سيُتجاهل الجدد: ${newCount}`;
             } else {
-                badge.textContent = `تحديث ${matchedCount} مطابق + إضافة ${selectedNewCount} من أصل ${newCount} جديد`;
+                badge.textContent = `تحديث المطابقين: ${matchedCount} • إضافة الجدد: ${selectedNewCount} من أصل ${newCount}`;
             }
 
             const prevBody = document.getElementById('smartMapperPreviewBody');
@@ -3041,11 +3075,11 @@ function formatSheetDate(val) {
 
             prevBody.innerHTML = previewRows.map(p => {
                 const statusBadge = p.matched
-                    ? `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-extrabold">✓ مطابق (تحديث)</span>`
+                    ? `<span class="px-2 py-0.5 rounded-md bg-brand-100 text-brand-800 font-extrabold">✓ مطابق (تحديث)</span>`
                     : (mode === 'update_existing_only'
                         ? `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 font-bold">تجاهل (غير مسجل)</span>`
                         : (p.selectedNew
-                            ? `<span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 font-extrabold">+ سيُضاف (محدد)</span>`
+                            ? `<span class="px-2 py-0.5 rounded-md bg-navy-100 text-navy-800 font-extrabold">+ سيُضاف (محدد)</span>`
                             : `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 font-bold">مستبعد من الإضافة</span>`));
                 return `
                     <tr>
@@ -3149,9 +3183,9 @@ function formatSheetDate(val) {
             closeSmartMapperModal();
 
             if (mode === 'update_existing_only') {
-                showToast(`تمت المطابقة برقم الإقامة وتحديث ${updatedCount} عامل بنجاح!`);
+                showToast(`تمت المطابقة برقم الإقامة بنجاح (عدد العمال المحدَّثة بياناتهم: ${updatedCount})`);
             } else {
-                showToast(`تم تحديث ${updatedCount} عامل وإضافة ${addedCount} عامل جديد!`);
+                showToast(`تم الاستيراد بنجاح (المحدَّثون: ${updatedCount}، والمضافون: ${addedCount})`);
             }
         }
 
@@ -3210,7 +3244,7 @@ function formatSheetDate(val) {
                 if (search) {
                     const courseNames = [...SHARED_WORKER_COURSES, ...RECEIVER_AND_ISSUER_COURSES].map(d => d.label).join(' ');
                     const roleText = getSharedRoleLabel(currentRole);
-                    const qualText = currentQual === 'qualified' ? 'مؤهل' : (currentQual === 'tested_card_pending' ? 'اختبر وباقي الكرت' : 'غير مؤهل');
+                    const qualText = currentQual === 'qualified' ? 'مؤهل' : (currentQual === 'tested_card_pending' ? 'اجتاز الاختبار وبانتظار البطاقة' : 'غير مؤهل');
                     const hay = `${sw.name} ${sw.iqama} ${roleText} ${qualText} ${sw.project || ''} ${sw.bloodType || ''} ${courseNames} ${sw.notes || ''}`.toLowerCase();
                     if (!hay.includes(search)) return false;
                 }
@@ -3239,17 +3273,17 @@ function formatSheetDate(val) {
                     ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200">🛑 منتهية</span>`
                     : (sw.status === 'pending'
                         ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">⏳ قيد الاعتماد</span>`
-                        : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-teal-100 text-teal-800 border border-teal-200">✅ نشط</span>`);
+                        : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-brand-100 text-brand-800 border border-brand-200">✅ نشط</span>`);
 
                 const coursesHtml = courseEval.details.map(c => {
                     if (c.state === 'valid') {
-                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200" title="تنتهي في ${c.expDate} (باقي ${c.days} يوم)">${c.icon} ${c.label}: ✓ (${c.days}ي)</span>`;
+                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-brand-50 text-brand-800 border border-brand-200" title="تنتهي في ${c.expDate} (${remainingText(c.days)})">${c.icon} ${c.label}: ✓ (${countText(c.days, 'day')})</span>`;
                     }
                     if (c.state === 'expiring') {
-                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300" title="تنتهي في ${c.expDate} (باقي ${c.days} يوم)">${c.icon} ${c.label}: ⏳ (${c.days}ي)</span>`;
+                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300" title="تنتهي في ${c.expDate} (${remainingText(c.days)})">${c.icon} ${c.label}: ⏳ (${countText(c.days, 'day')})</span>`;
                     }
                     if (c.state === 'expired') {
-                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300" title="منتهية منذ ${Math.abs(c.days)} يوم (${c.expDate})">${c.icon} ${c.label}: منتهية</span>`;
+                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300" title="منتهية منذ ${countText(Math.abs(c.days), 'day', true)} (${c.expDate})">${c.icon} ${c.label}: منتهية</span>`;
                     }
                     return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">${c.icon} ${c.label}: غير مجتازة</span>`;
                 }).join('');
@@ -3257,16 +3291,16 @@ function formatSheetDate(val) {
                 const requiredNamesList = courseEval.details.map(d => d.label).join('، ');
                 const qualBadge = getQualificationBadge(sw.qualificationStatus);
                 const courseSummaryBanner = courseEval.allFourValid
-                    ? `<div class="text-[11px] font-extrabold text-emerald-800">✅ الدورات مكتملة (4/4): ${requiredNamesList}</div>`
+                    ? `<div class="text-[11px] font-extrabold text-brand-800">✅ الدورات مكتملة (4/4): ${requiredNamesList}</div>`
                     : `<div class="text-[11px] font-extrabold text-rose-800">⚠️ الدورات (${courseEval.validCount}/4 سارية) — المطلوب: ${requiredNamesList}</div>`;
 
                 const normalizedRole = normalizeSharedRoleType(sw.roleType);
                 const roleTitleText = getSharedRoleLabel(normalizedRole);
                 const roleBadge = normalizedRole === 'issuer_receiver'
-                    ? `<span class="inline-block mt-1 text-[11px] font-extrabold text-indigo-800 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">🔄 ${roleTitleText}</span>`
+                    ? `<span class="inline-block mt-1 text-[11px] font-extrabold text-navy-800 bg-navy-50 border border-navy-200 px-2 py-0.5 rounded-md">🔄 ${roleTitleText}</span>`
                     : (normalizedRole === 'receiver'
-                        ? `<span class="inline-block mt-1 text-[11px] font-extrabold text-amber-900 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-md">📥 ${roleTitleText}</span>`
-                        : `<span class="inline-block mt-1 text-[11px] font-extrabold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md">👷 ${roleTitleText}</span>`);
+                        ? `<span class="inline-block mt-1 text-[11px] font-extrabold text-slate-700 bg-slate-100 border border-slate-300 px-2 py-0.5 rounded-md">📥 ${roleTitleText}</span>`
+                        : `<span class="inline-block mt-1 text-[11px] font-extrabold text-brand-800 bg-brand-50 border border-brand-200 px-2 py-0.5 rounded-md">👷 ${roleTitleText}</span>`);
 
                 return `
                     <tr class="hover:bg-slate-50/90 transition align-top">
@@ -3281,14 +3315,14 @@ function formatSheetDate(val) {
                             ${sw.bloodType ? `<span class="inline-block mt-1 text-[11px] font-extrabold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md">🩸 ${escapeHTML(sw.bloodType)}</span>` : ''}
                         </td>
                         <td class="py-3 px-3">
-                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-teal-50 text-teal-900 border border-teal-200 text-xs font-extrabold">${escapeHTML(sw.project || '—')}</span>
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-brand-50 text-brand-900 border border-brand-200 text-xs font-extrabold">${escapeHTML(sw.project || '—')}</span>
                         </td>
                         <td class="py-3 px-3 min-w-[240px] space-y-1.5">
                             <div class="flex flex-wrap items-center gap-1.5">
                                 ${qualBadge}
                                 <select onchange="updateSharedWorkerQualification('${sw.id}', this.value)" class="text-[11px] font-bold bg-slate-100 border border-slate-300 rounded-lg px-1.5 py-0.5 text-slate-700 cursor-pointer focus:outline-none">
                                     <option value="unqualified" ${normalizeQualificationStatus(sw.qualificationStatus) === 'unqualified' ? 'selected' : ''}>غير مؤهل</option>
-                                    <option value="tested_card_pending" ${normalizeQualificationStatus(sw.qualificationStatus) === 'tested_card_pending' ? 'selected' : ''}>اختبر وباقي الكرت</option>
+                                    <option value="tested_card_pending" ${normalizeQualificationStatus(sw.qualificationStatus) === 'tested_card_pending' ? 'selected' : ''}>اجتاز الاختبار وبانتظار البطاقة</option>
                                     <option value="qualified" ${normalizeQualificationStatus(sw.qualificationStatus) === 'qualified' ? 'selected' : ''}>مؤهل</option>
                                 </select>
                             </div>
@@ -3306,7 +3340,7 @@ function formatSheetDate(val) {
                         <td class="py-3 px-3 whitespace-nowrap">${statusBadge}</td>
                         <td class="py-3 px-3 whitespace-nowrap text-center">
                             <div class="flex items-center justify-center gap-1.5">
-                                <a href="${driveUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold flex items-center gap-1 transition">
+                                <a href="${driveUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-brand-50 text-brand-800 border border-brand-200 hover:bg-brand-100 text-xs font-bold flex items-center gap-1 transition">
                                     <i class="fa-brands fa-google-drive"></i>
                                     <span>Drive</span>
                                 </a>
@@ -3330,7 +3364,7 @@ function formatSheetDate(val) {
             dt.setHours(0, 0, 0, 0);
             dt.setFullYear(dt.getFullYear() + 3);
             shareEndInput.value = formatDateToISO(dt);
-            showToast(`تم ضبط صلاحية الكرت لـ 3 سنوات (${shareEndInput.value})`);
+            showToast(`تم ضبط صلاحية البطاقة على 3 سنوات (${shareEndInput.value})`);
         }
 
         function updateSharedCoursesFormUI() {
@@ -3345,7 +3379,7 @@ function formatSheetDate(val) {
             if (roleType !== 'shared_worker') {
                 const roleName = getSharedRoleLabel(roleType);
                 if (heading) {
-                    heading.innerHTML = `<i class="fa-solid fa-helmet-safety text-indigo-700"></i><span>دورات ${roleName} (السلامة، الحريق، الإسعافات الأولية، سلامة التوزيع):</span>`;
+                    heading.innerHTML = `<i class="fa-solid fa-helmet-safety text-navy-700"></i><span>دورات ${roleName} (السلامة، الحريق، الإسعافات الأولية، سلامة التوزيع):</span>`;
                 }
                 if (fourthLabel) {
                     fourthLabel.textContent = '🔌 دورة سلامة التوزيع (Distribution Safety)';
@@ -3355,7 +3389,7 @@ function formatSheetDate(val) {
                 }
             } else {
                 if (heading) {
-                    heading.innerHTML = `<i class="fa-solid fa-helmet-safety text-teal-700"></i><span>دورات العامل المشارك (السلامة، الحريق، الإسعافات الأولية، السلامة الكهربائية):</span>`;
+                    heading.innerHTML = `<i class="fa-solid fa-helmet-safety text-brand-700"></i><span>دورات العامل المشارك (السلامة، الحريق، الإسعافات الأولية، السلامة الكهربائية):</span>`;
                 }
                 if (fourthLabel) {
                     fourthLabel.textContent = '⚡ دورة السلامة الكهربائية (Electrical Safety)';
@@ -3433,7 +3467,7 @@ function formatSheetDate(val) {
             renderSharedWorkersPage();
             const qualNames = {
                 unqualified: 'غير مؤهل',
-                tested_card_pending: 'اختبر وباقي الكرت',
+                tested_card_pending: 'اجتاز الاختبار وبانتظار البطاقة',
                 qualified: 'مؤهل'
             };
             showToast(`تم تحديث حالة تأهيل ${sw.name} إلى: ${qualNames[sw.qualificationStatus]}`);
@@ -3492,7 +3526,7 @@ function formatSheetDate(val) {
 
         function exportSharedWorkersCSV() {
             if (sharedWorkers.length === 0) {
-                showToast('لا توجد سجلات عمالة مشاركة للتصدير');
+                showToast('لا توجد سجلات للعمالة المشاركة لتصديرها');
                 return;
             }
             const headers = [
@@ -3509,7 +3543,7 @@ function formatSheetDate(val) {
                 'سلامة_التوزيع',
                 'حالة_الدورات',
                 'نهاية_الإقامة',
-                'نهاية_الكرت_3سنوات_المشاركة',
+                'نهاية_البطاقة_3سنوات_المشاركة',
                 'الحالة',
                 'ملاحظات'
             ];
@@ -3518,7 +3552,7 @@ function formatSheetDate(val) {
                 const courseEval = evaluateSharedWorkerCourses(sw);
                 const roleLabel = getSharedRoleLabel(sw.roleType);
                 const qualStatus = normalizeQualificationStatus(sw.qualificationStatus);
-                const qualLabel = qualStatus === 'qualified' ? 'مؤهل' : (qualStatus === 'tested_card_pending' ? 'اختبر وباقي الكرت' : 'غير مؤهل');
+                const qualLabel = qualStatus === 'qualified' ? 'مؤهل' : (qualStatus === 'tested_card_pending' ? 'اجتاز الاختبار وبانتظار البطاقة' : 'غير مؤهل');
                 return [
                     sw.name,
                     `"${sw.iqama}"`,
@@ -3539,7 +3573,7 @@ function formatSheetDate(val) {
                 ];
             });
             downloadCSVFile([headers, ...rows], `العمالة_المشاركة_والمصدر_والمستلم_${formatDateToISO(new Date())}.csv`);
-            showToast(`تم تصدير ${sharedWorkers.length} سجل بنجاح`);
+            showToast(`تم تصدير ${countText(sharedWorkers.length, 'record', true)} بنجاح`);
         }
 
         function exportBackupJSON() {
@@ -3591,7 +3625,7 @@ function formatSheetDate(val) {
                         saveState();
                         renderApp();
                         renderSharedWorkersPage();
-                        showToast(`تمت استعادة ${workers.length} سجل بنجاح`);
+                        showToast(`تمت استعادة ${countText(workers.length, 'record', true)} بنجاح`);
                     }
                 } catch (err) {
                     showToast('ملف النسخة الاحتياطية غير صالح');
