@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.0)</title>
+    <title>متابعة وثائق العمالة (v3.1)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <script>
@@ -57,7 +57,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.0</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.1</span>
                     </div>
                     <p class="text-xs text-navy-100">عقد أجير (20 ر.س، بحد أقصى 180 يوماً) • الإقامة (90 يوماً هجرياً) • بطاقة سكيكو (57.5 ر.س) • عامل مشارك</p>
                 </div>
@@ -2755,6 +2755,10 @@ function formatSheetDate(val) {
             empIdInput.readOnly = dbMode && !!id;
             empIdInput.title = dbMode && id ? 'لا يُغيَّر الرقم الوظيفي من برنامج الوثائق' : '';
             empIdInput.classList.toggle('bg-slate-100', dbMode && !!id);
+            // عامل في القاعدة لم تصدر إقامته بعد: يمكن تعديل بقية بياناته دون رقم إقامة
+            const noIqamaYet = dbMode && !!id && !workers.find(w => w.id === id)?.iqama;
+            document.getElementById('wIqama').required = !noIqamaYet;
+            document.getElementById('wIqamaEnd').required = !noIqamaYet;
 
             if (id) {
                 const w = workers.find(item => item.id === id);
@@ -2837,6 +2841,11 @@ function formatSheetDate(val) {
                     : 'تم تحديث بيانات العامل بنجاح');
             } else {
                 const dupIdx = workers.findIndex(w => normalizeIqamaKey(w.iqama) === cleanIqama);
+                const sameCode = dbMode && dupIdx < 0 && workers.find(w => w.empId === record.empId);
+                if (sameCode) {
+                    showToast(`الرقم الوظيفي ${record.empId} مستخدم للعامل ${sameCode.name}. افتح سجله للتعديل، أو اكتب رقمًا آخر.`, 8000);
+                    return;
+                }
                 if (dupIdx >= 0) {
                     record.id = workers[dupIdx].id;
                     if (dbMode) record.empId = workers[dupIdx].empId;
