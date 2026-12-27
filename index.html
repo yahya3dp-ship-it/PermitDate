@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.2)</title>
+    <title>متابعة وثائق العمالة (v3.3)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <script>
@@ -43,13 +43,18 @@
         ::-webkit-scrollbar-track { background: #f1f5f9; }
         ::-webkit-scrollbar-thumb { background: #97aec8; border-radius: 9999px; }
         ::-webkit-scrollbar-thumb:hover { background: #214165; }
+        /* عمود الإجراءات ثابت عند حافة الجدول، فتبقى أزراره ظاهرة مهما ضاق العرض */
+        .col-actions { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 6px 0 8px -6px rgba(20, 40, 65, .25); }
+        thead .col-actions { background: #f1f5f9; }
+        tbody tr.bg-rose-50\/40 .col-actions { background: #fff9fa; }
+        tbody tr:hover .col-actions { background: #f8fafc; }
     </style>
 </head>
 <body class="bg-navy-50 text-slate-800 min-h-screen flex flex-col">
 
     <!-- الشريط العلوي -->
     <header class="bg-navy-600 border-b-4 border-brand-500 text-white shadow-md sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="max-w-[1680px] mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-white/10 border border-white/25 flex items-center justify-center text-white text-lg">
                     <i class="fa-solid fa-bolt"></i>
@@ -57,7 +62,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.2</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.3</span>
                     </div>
                     <p class="text-xs text-navy-100">عقد أجير (20 ر.س، بحد أقصى 180 يوماً) • الإقامة (90 يوماً هجرياً) • بطاقة سكيكو (57.5 ر.س) • عامل مشارك</p>
                 </div>
@@ -92,7 +97,7 @@
 
         <!-- شريط التنقل بين الصفحات -->
         <div class="bg-navy-700">
-            <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center gap-2">
+            <div class="max-w-[1680px] mx-auto px-4 py-2 flex flex-wrap items-center gap-2">
                 <button type="button" id="tabBtnMain" onclick="switchPageTab('main')" class="px-4 py-1.5 rounded-xl bg-white text-navy-600 text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-xs cursor-pointer transition">
                     <i class="fa-solid fa-id-card-clip"></i>
                     <span>العمالة الأساسية (سكيكو وأجير)</span>
@@ -108,7 +113,7 @@
     </header>
 
     <!-- المحتوى الرئيسي: صفحة العمالة الأساسية -->
-    <main id="mainWorkersPage" class="max-w-7xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
+    <main id="mainWorkersPage" class="max-w-[1680px] w-full mx-auto px-4 py-5 flex-1 space-y-5">
 
         <!-- شريط الأدوات السريع والتصدير والربط -->
         <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
@@ -275,7 +280,7 @@
                             <th class="py-3 px-3">نهاية عقد أجير</th>
                             <th class="py-3 px-3">نهاية بطاقة سكيكو</th>
                             <th class="py-3 px-3">التوصية والإجراء</th>
-                            <th class="py-3 px-3 text-center">Google Drive والإجراءات</th>
+                            <th class="col-actions py-3 px-2 text-center">Google Drive والإجراءات</th>
                         </tr>
                     </thead>
                     <tbody id="workersTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
@@ -289,7 +294,7 @@
     </main>
 
     <!-- الصفحة الثانية: صفحة عامل مشارك -->
-    <section id="sharedWorkersPage" class="hidden max-w-7xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
+    <section id="sharedWorkersPage" class="hidden max-w-[1680px] w-full mx-auto px-4 py-5 flex-1 space-y-5">
         <div class="bg-gradient-to-l from-brand-700 to-navy-600 text-white rounded-2xl p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <div class="w-11 h-11 rounded-2xl bg-white/10 border border-white/25 flex items-center justify-center text-white text-xl">
@@ -382,7 +387,7 @@
                             <th class="py-3 px-3">نهاية الإقامة</th>
                             <th class="py-3 px-3">نهاية البطاقة (3 سنوات) / المشاركة</th>
                             <th class="py-3 px-3">حالة المشاركة</th>
-                            <th class="py-3 px-3 text-center">Drive والإجراءات</th>
+                            <th class="col-actions py-3 px-2 text-center">Drive والإجراءات</th>
                         </tr>
                     </thead>
                     <tbody id="sharedWorkersTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
@@ -2590,16 +2595,16 @@ function formatSheetDate(val) {
                                 ? `<span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg">لا ينطبق</span>`
                                 : `<div class="text-xs font-bold text-slate-700 font-mono">${w.ajeerEnd || '—'}</div>
                                    <div class="mt-1">${formatDaysBadge(evalInfo.ajeerDays, 30, 10)}</div>
-                                   ${evalInfo.ajeerShorterThanIqama ? `<button type="button" onclick="issueNewAjeerContract('${w.id}')" class="mt-1.5 text-[11px] font-bold text-amber-800 hover:underline flex items-center gap-1 cursor-pointer"><i class="fa-solid fa-file-circle-plus"></i> إصدار عقد أجير جديد (180 يوماً، 20 ر.س)</button>` : ''}`
+                                   ${evalInfo.ajeerShorterThanIqama ? `<button type="button" onclick="issueNewAjeerContract('${w.id}')" class="mt-1.5 max-w-[150px] whitespace-normal text-right text-[11px] font-bold text-amber-800 hover:underline flex items-center gap-1 cursor-pointer"><i class="fa-solid fa-file-circle-plus"></i> إصدار عقد أجير جديد (180 يوماً، 20 ر.س)</button>` : ''}`
                             }
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap">
                             ${evalInfo.isExternal
                                 ? `<span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg">لا ينطبق</span>`
                                 : `<div class="text-xs font-bold text-slate-700 font-mono">${w.secCoEnd || '—'}</div>
-                                   <div class="mt-1 flex flex-wrap items-center gap-1">${formatDaysBadge(evalInfo.secCoDays, 21, 7)}${cardStatusBadge}</div>
-                                   <div class="mt-1.5 flex flex-wrap items-center gap-2">
-                                       <select onchange="updateWorkerCardStatus('${w.id}', this.value)" class="text-[11px] font-bold bg-slate-100 border border-slate-300 rounded-lg px-1.5 py-0.5 text-slate-700 cursor-pointer focus:outline-none">
+                                   <div class="mt-1 flex flex-col items-start gap-1">${formatDaysBadge(evalInfo.secCoDays, 21, 7)}${cardStatusBadge}</div>
+                                   <div class="mt-1.5 flex flex-col items-start gap-1">
+                                       <select onchange="updateWorkerCardStatus('${w.id}', this.value)" class="max-w-[150px] text-[11px] font-bold bg-slate-100 border border-slate-300 rounded-lg px-1.5 py-0.5 text-slate-700 cursor-pointer focus:outline-none">
                                            <option value="active" ${evalInfo.cardStatus === 'active' ? 'selected' : ''}>الحالة: نشطة</option>
                                            <option value="pulled" ${evalInfo.cardStatus === 'pulled' ? 'selected' : ''}>1. سُحبت البطاقة (إيقاف الإنذار)</option>
                                            <option value="delivered" ${evalInfo.cardStatus === 'delivered' ? 'selected' : ''}>2. سُلّمت البطاقة</option>
@@ -2610,11 +2615,11 @@ function formatSheetDate(val) {
                                    </div>`
                             }
                         </td>
-                        <td class="py-3 px-3 min-w-[230px]">
+                        <td class="py-3 px-3 min-w-[190px]">
                             ${recommendationHTML}
                         </td>
-                        <td class="py-3 px-3 whitespace-nowrap text-center">
-                            <div class="flex items-center justify-center gap-1.5">
+                        <td class="col-actions py-3 px-2 whitespace-nowrap text-center">
+                            <div class="flex flex-wrap 2xl:flex-nowrap items-center justify-center gap-1.5 w-[88px] 2xl:w-auto mx-auto">
                                 <a href="${driveInfo.url}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl ${driveInfo.isDirect ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-brand-50 text-brand-800 border border-brand-200 hover:bg-brand-100'} text-xs font-bold flex items-center gap-1 transition" title="${driveInfo.isDirect ? 'فتح مجلد العامل على Drive مباشرة' : 'بحث تلقائي عن ملفات العامل في Google Drive'}">
                                     <i class="fa-brands fa-google-drive"></i>
                                     <span>Drive</span>
@@ -3887,7 +3892,7 @@ function formatSheetDate(val) {
                         <td class="py-3 px-3 min-w-[240px] space-y-1.5">
                             <div class="flex flex-wrap items-center gap-1.5">
                                 ${qualBadge}
-                                <select onchange="updateSharedWorkerQualification('${sw.id}', this.value)" class="text-[11px] font-bold bg-slate-100 border border-slate-300 rounded-lg px-1.5 py-0.5 text-slate-700 cursor-pointer focus:outline-none">
+                                <select onchange="updateSharedWorkerQualification('${sw.id}', this.value)" class="max-w-[170px] text-[11px] font-bold bg-slate-100 border border-slate-300 rounded-lg px-1.5 py-0.5 text-slate-700 cursor-pointer focus:outline-none">
                                     <option value="unqualified" ${normalizeQualificationStatus(sw.qualificationStatus) === 'unqualified' ? 'selected' : ''}>غير مؤهل</option>
                                     <option value="tested_card_pending" ${normalizeQualificationStatus(sw.qualificationStatus) === 'tested_card_pending' ? 'selected' : ''}>اجتاز الاختبار وبانتظار البطاقة</option>
                                     <option value="qualified" ${normalizeQualificationStatus(sw.qualificationStatus) === 'qualified' ? 'selected' : ''}>مؤهل</option>
@@ -3905,8 +3910,8 @@ function formatSheetDate(val) {
                             <div class="mt-1">${formatDaysBadge(shareDays, 30, 7)}</div>
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap">${statusBadge}</td>
-                        <td class="py-3 px-3 whitespace-nowrap text-center">
-                            <div class="flex items-center justify-center gap-1.5">
+                        <td class="col-actions py-3 px-2 whitespace-nowrap text-center">
+                            <div class="flex flex-wrap 2xl:flex-nowrap items-center justify-center gap-1.5 w-[88px] 2xl:w-auto mx-auto">
                                 <a href="${driveUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-brand-50 text-brand-800 border border-brand-200 hover:bg-brand-100 text-xs font-bold flex items-center gap-1 transition">
                                     <i class="fa-brands fa-google-drive"></i>
                                     <span>Drive</span>
