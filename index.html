@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v2.8)</title>
+    <title>متابعة وثائق العمالة (v2.9)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <script>
@@ -57,7 +57,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v2.8</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v2.9</span>
                     </div>
                     <p class="text-xs text-navy-100">عقد أجير (20 ر.س، بحد أقصى 180 يوماً) • الإقامة (90 يوماً هجرياً) • بطاقة سكيكو (57.5 ر.س) • عامل مشارك</p>
                 </div>
@@ -135,7 +135,7 @@
                     <span>إزالة التكرارات</span>
                 </button>
 
-                <button type="button" onclick="exportEligibleRenewalsCSV()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer" title="تصدير قائمة من لديهم مدة كافية في الإقامة وأجير">
+                <button type="button" onclick="exportEligibleRenewalsCSV()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer" title="تصدير قائمة من سُحبت بطاقاتهم وسُلّمت (الحالة: سُلّمت البطاقة)">
                     <i class="fa-solid fa-file-excel"></i>
                     <span>تصدير تجديد البطاقات</span>
                 </button>
@@ -2428,26 +2428,27 @@ function formatSheetDate(val) {
         }
 
         function exportEligibleRenewalsCSV() {
-            const eligible = workers
-                .map((w, idx) => ({ w, combinedSerial: getCombinedSerial(idx, w.serialLetter), evalInfo: evaluateWorker(w) }))
-                .filter(({ evalInfo }) => !evalInfo.isExternal && evalInfo.hasEnoughDuration);
+            // حالة البطاقة مراحل متتالية، فالحالة delivered تعني أن البطاقة سُحبت ثم سُلّمت
+            const delivered = workers.filter(w => {
+                const evalInfo = evaluateWorker(w);
+                return !evalInfo.isExternal && evalInfo.cardStatus === 'delivered';
+            });
 
-            if (eligible.length === 0) {
-                showToast('لا يوجد حالياً عمال لديهم مدة كافية للتصدير');
+            if (delivered.length === 0) {
+                showToast('لا يوجد حالياً من سُحبت بطاقاتهم وسُلّمت لتصديرهم');
                 return;
             }
 
-            const headers = ['التسلسل_المجمع', 'الاسم', 'رقم_الإقامة', 'فصيلة_الدم', 'نوع_البطاقة'];
-            const rows = eligible.map(({ w, combinedSerial }) => [
-                combinedSerial,
+            const headers = ['اسم الموظف', 'رقم الإقامة', 'فصيلة الدم', 'نوع البطاقة'];
+            const rows = delivered.map(w => [
                 w.name,
-                `"${w.iqama}"`,
+                w.iqama,
                 w.bloodType || '',
                 w.role === 'admin' ? 'ذكية' : 'عادية'
             ]);
 
             downloadCSVFile([headers, ...rows], `قائمة_تجديد_بطاقات_سكيكو_${formatDateToISO(new Date())}.csv`);
-            showToast(`تم تصدير قائمة المستحقين لتجديد البطاقة (العدد: ${eligible.length})`);
+            showToast(`تم تصدير قائمة من سُحبت بطاقاتهم وسُلّمت (العدد: ${delivered.length})`);
         }
 
         function downloadSampleCSV() {
