@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.1)</title>
+    <title>متابعة وثائق العمالة (v3.2)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <script>
@@ -57,7 +57,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.1</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.2</span>
                     </div>
                     <p class="text-xs text-navy-100">عقد أجير (20 ر.س، بحد أقصى 180 يوماً) • الإقامة (90 يوماً هجرياً) • بطاقة سكيكو (57.5 ر.س) • عامل مشارك</p>
                 </div>
@@ -1598,10 +1598,12 @@ function formatSheetDate(val) {
                 setDbSession(null);
                 throw new DbError('انتهت الجلسة. سجّل الدخول من جديد.', 'session');
             }
-            if (problem.code === 'PGRST202') throw new DbError('لم يُشغَّل ملف documents_v1.0.sql على القاعدة بعد.', 'rejected');
+            if (problem.code === 'PGRST202') throw new DbError('لم يُشغَّل ملف documents_v1.1.sql على القاعدة بعد.', 'rejected');
             if (/[\u0600-\u06ff]/.test(problem.message || '')) throw new DbError(problem.message, 'rejected');
             // خطأ مؤقت في الخادم: يبقى التعديل في الصفحة وتُعاد المحاولة
-            throw new DbError(`حدثت مشكلة في القاعدة (${res.status}).`, res.status >= 500 || res.status === 429 ? 'network' : 'rejected');
+            // نص الخطأ يحدد السبب. وأخطاء الفئة 22 قد تحمل قيمة من بيانات العمال، فيُعرض رمزها وحده
+            const cause = [problem.code, /^22/.test(problem.code || '') ? '' : problem.message].filter(Boolean).join(': ').slice(0, 200);
+            throw new DbError(`حدثت مشكلة في القاعدة (${res.status}). ${cause ? `رمز الخطأ: \u2066${cause}\u2069.` : ''}`, res.status >= 500 || res.status === 429 ? 'network' : 'rejected');
         }
 
         function currentDbSettings() {
@@ -1954,7 +1956,7 @@ function formatSheetDate(val) {
                 // قد يكون النقل قد تم وانقطع الاتصال قبل وصول الرد، فيُعاد إعداد التقرير بدل الحفظ مرتين
                 sheetImport = null;
                 renderTeamsDbModal();
-                return showDbMessage(`${err.message} أعد قراءة الجدول لمعرفة ما حُفظ.`);
+                return showDbMessage(err.kind === 'rejected' ? `${err.message} لم يُحفظ شيء من هذا النقل.` : `${err.message} أعد قراءة الجدول لمعرفة ما حُفظ.`);
             }
             alert('تم النقل إلى القاعدة، وسيعمل البرنامج عليها من الآن. اطلب من بقية المستخدمين التوقف عن استخدام Google Sheets والدخول إلى القاعدة بحساباتهم.');
             startTeamsDb();
