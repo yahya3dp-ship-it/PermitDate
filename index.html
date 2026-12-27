@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v2.9)</title>
+    <title>متابعة وثائق العمالة (v3.0)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <script>
@@ -57,7 +57,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v2.9</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.0</span>
                     </div>
                     <p class="text-xs text-navy-100">عقد أجير (20 ر.س، بحد أقصى 180 يوماً) • الإقامة (90 يوماً هجرياً) • بطاقة سكيكو (57.5 ر.س) • عامل مشارك</p>
                 </div>
@@ -130,7 +130,7 @@
 
             <!-- أزرار التصدير والاستيراد والربط السحابي -->
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="cleanDuplicatesNow(true)" class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer" title="دمج وإزالة أي سجلات مكررة برقم الإقامة نفسه وتحديث Google Sheets">
+                <button type="button" id="cleanDuplicatesBtn" onclick="cleanDuplicatesNow(true)" class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer" title="دمج وإزالة أي سجلات مكررة برقم الإقامة نفسه وتحديث Google Sheets">
                     <i class="fa-solid fa-broom"></i>
                     <span>إزالة التكرارات</span>
                 </button>
@@ -156,6 +156,16 @@
                     <span>نموذج</span>
                 </button>
 
+                <button type="button" onclick="openTeamsDbModal()" id="teamsDbBtn" class="px-3 py-2 rounded-xl bg-navy-600 hover:bg-navy-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer" title="العمل على القاعدة المشتركة مع نظام الفرق">
+                    <i class="fa-solid fa-database"></i>
+                    <span id="teamsDbBtnLabel">قاعدة نظام الفرق</span>
+                </button>
+
+                <button type="button" onclick="refreshFromDb(true)" id="teamsDbRefreshBtn" class="hidden px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-brand-200 transition cursor-pointer" title="تحميل أحدث البيانات من القاعدة">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>تحديث</span>
+                </button>
+
                 <button type="button" onclick="openSheetsSyncModal()" id="sheetsSyncBtn" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer" title="إعداد ومزامنة قاعدة البيانات مع Google Sheets">
                     <i class="fa-solid fa-cloud-arrow-up"></i>
                     <span id="sheetsSyncBtnLabel">ربط Google Sheets</span>
@@ -171,7 +181,7 @@
                     <span>نسخة احتياطية</span>
                 </button>
 
-                <label class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition" title="استعادة بيانات من ملف JSON">
+                <label id="restoreBackupLabel" class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition" title="استعادة بيانات من ملف JSON">
                     <i class="fa-solid fa-rotate-left"></i>
                     <span>استعادة</span>
                     <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
@@ -989,6 +999,48 @@ function formatSheetDate(val) {
         </div>
     </div>
 
+    <!-- نافذة قاعدة نظام الفرق: الدخول ونقل بيانات Google Sheets -->
+    <div id="teamsDbModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl overflow-hidden my-6">
+            <div class="px-6 py-4 bg-navy-600 border-b-4 border-brand-500 text-white flex items-center justify-between">
+                <div>
+                    <h2 class="text-base sm:text-lg font-extrabold">قاعدة نظام الفرق</h2>
+                    <p id="teamsDbStatus" class="text-xs text-navy-100"></p>
+                </div>
+                <button type="button" id="teamsDbCloseBtn" onclick="closeTeamsDbModal()" aria-label="إغلاق" class="text-navy-100 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+                <p id="teamsDbMessage" role="alert" class="hidden px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-bold"></p>
+
+                <form id="teamsDbLogin" onsubmit="submitTeamsDbLogin(event)" class="hidden space-y-3">
+                    <p class="text-sm text-slate-600">سجّل الدخول بحسابك في نظام الفرق. يعمل هنا حساب المدير وحساب مسؤول الوثائق.</p>
+                    <label class="block text-xs font-bold text-slate-700">البريد الإلكتروني
+                        <input type="email" id="teamsDbEmail" required dir="ltr" autocomplete="username" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
+                    </label>
+                    <label class="block text-xs font-bold text-slate-700">كلمة المرور
+                        <input type="password" id="teamsDbPassword" required dir="ltr" autocomplete="current-password" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
+                    </label>
+                    <button type="submit" id="teamsDbLoginBtn" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-sm font-extrabold cursor-pointer">دخول</button>
+                </form>
+
+                <div id="teamsDbImportBox" class="hidden bg-navy-50/70 border border-navy-200 rounded-xl p-4 space-y-2.5">
+                    <h3 class="text-sm font-extrabold text-navy-950">نقل بيانات Google Sheets إلى القاعدة</h3>
+                    <p class="text-xs text-slate-600">يقرأ البرنامج الجدول المربوط بهذا المتصفح، ثم يعرض تقريرًا بما سيحدث لكل عامل. لا يُحفظ شيء إلا بعد تأكيدك، ويبقى جدول Google كما هو.</p>
+                    <button type="button" id="teamsDbReadBtn" onclick="previewSheetImport()" class="px-4 py-2 rounded-xl bg-navy-600 hover:bg-navy-700 disabled:opacity-60 text-white text-xs sm:text-sm font-bold cursor-pointer">قراءة الجدول وإعداد التقرير</button>
+                    <button type="button" id="teamsDbUndoBtn" onclick="undoSheetImport()" class="hidden px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 disabled:opacity-60 text-xs sm:text-sm font-bold cursor-pointer">التراجع عن آخر نقل</button>
+                </div>
+
+                <div id="teamsDbReport" class="hidden space-y-3"></div>
+
+                <div id="teamsDbActions" class="hidden pt-3 border-t border-slate-200 flex flex-wrap items-center gap-2">
+                    <button type="button" id="teamsDbStartBtn" onclick="startTeamsDb()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold cursor-pointer">بدء العمل على القاعدة</button>
+                    <button type="button" onclick="logoutTeamsDb()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold cursor-pointer">تسجيل الخروج</button>
+                </div>
+                <button type="button" id="teamsDbLeaveBtn" onclick="leaveTeamsDb()" class="hidden text-xs font-bold text-slate-500 hover:underline cursor-pointer">العودة إلى البيانات السابقة في هذا المتصفح</button>
+            </div>
+        </div>
+    </div>
+
     <!-- رسالة تنبيه سريعة (Toast) -->
     <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-navy-600 text-white px-4 py-2.5 rounded-2xl shadow-lg border border-brand-500 text-xs sm:text-sm font-bold flex items-center gap-2">
         <i class="fa-solid fa-circle-check text-brand-200"></i>
@@ -1411,6 +1463,8 @@ function formatSheetDate(val) {
         }
 
         function saveState(skipCloudPush = false) {
+            // عند العمل على القاعدة لا تُكتب بيانات العمال في المتصفح، وتبقى البيانات السابقة فيه كما هي
+            if (dbMode) return scheduleDbSave();
             localStorage.setItem(STORAGE_KEY, JSON.stringify(workers));
             localStorage.setItem(SHARED_WORKERS_KEY, JSON.stringify(sharedWorkers));
             localStorage.setItem(SPONSORSHIP_KEY, JSON.stringify(sponsorships));
@@ -1460,6 +1514,480 @@ function formatSheetDate(val) {
             }
 
             return '';
+        }
+
+        // ==========================================
+        // قاعدة نظام الفرق (Supabase)
+        // ==========================================
+        // المفتاح هنا هو المفتاح العام المخصص للصفحات. لا تعطي القاعدة أي بيانات إلا لحساب له دور فيها.
+        // يُمنع وضع مفتاح سري (sb_secret أو service_role) في هذا الملف.
+        const TEAMS_DB_URL = 'https://wgiojybhlswfokksllqh.supabase.co';
+        const TEAMS_DB_KEY = 'sb_publishable_80WrphDMO13fyIm1q3ohBw_1SOreFe3';
+        const DATA_SOURCE_KEY = 'sec_data_source_v1';
+        const DB_SESSION_KEY = 'documents-session';
+        const DB_WORKER_FIELDS = ['name', 'iqama', 'serialLetter', 'role', 'sponsorship', 'firstIssue', 'iqamaEnd', 'ajeerEnd', 'secCoEnd', 'driveUrl', 'notes', 'bloodType', 'cardStatus'];
+
+        // true: البيانات من القاعدة. false: المتصفح وGoogle Sheets كما في الإصدارات السابقة
+        const dbMode = localStorage.getItem(DATA_SOURCE_KEY) === 'teams';
+        // تُحفظ الجلسة في هذا التبويب فقط، وتُحذف عند إغلاقه
+        let dbSession = JSON.parse(sessionStorage.getItem(DB_SESSION_KEY) || 'null');
+        let dbInfo = null;
+        let dbSaved = null; // آخر نسخة معروفة من القاعدة، تُقارن بها التعديلات
+        let dbLoadedAt = 0;
+        let dbSaving = false;
+        let dbSaveTimer = null;
+        const dbHide = new Set();
+        const dbSharedDelete = new Set();
+        let sheetImport = null;
+
+        const el = id => document.getElementById(id);
+        const copyOf = value => JSON.parse(JSON.stringify(value));
+
+        function setDbSession(s) {
+            dbSession = s && { access_token: s.access_token, refresh_token: s.refresh_token };
+            if (dbSession) sessionStorage.setItem(DB_SESSION_KEY, JSON.stringify(dbSession));
+            else sessionStorage.removeItem(DB_SESSION_KEY);
+        }
+
+        class DbError extends Error {
+            constructor(message, kind) { super(message); this.kind = kind; } // kind: network | session | rejected
+        }
+
+        async function dbSignIn(grant, body) {
+            let res;
+            try {
+                res = await fetch(`${TEAMS_DB_URL}/auth/v1/token?grant_type=${grant}`, {
+                    method: 'POST',
+                    headers: { apikey: TEAMS_DB_KEY, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+            } catch (err) {
+                throw new DbError('لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.', 'network');
+            }
+            if (res.ok) setDbSession(await res.json());
+            return res.status;
+        }
+
+        let dbRefreshing = null;
+        function dbRefresh() {
+            dbRefreshing ??= dbSignIn('refresh_token', { refresh_token: dbSession.refresh_token }).finally(() => { dbRefreshing = null; });
+            return dbRefreshing;
+        }
+
+        async function dbCall(name, args = {}, retry = true) {
+            if (!dbSession) throw new DbError('سجّل الدخول أولًا.', 'session');
+            const token = dbSession.access_token;
+            let res;
+            try {
+                res = await fetch(`${TEAMS_DB_URL}/rest/v1/rpc/${name}`, {
+                    method: 'POST',
+                    headers: { apikey: TEAMS_DB_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(args)
+                });
+            } catch (err) {
+                throw new DbError('لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.', 'network');
+            }
+            if (res.ok) return res.json();
+            const problem = await res.json().catch(() => ({}));
+            if (res.status === 401 && problem.code !== '42501') {
+                if (retry && dbSession) {
+                    const status = dbSession.access_token !== token ? 200 : await dbRefresh();
+                    if (status === 200) return dbCall(name, args, false);
+                    if (status >= 500) throw new DbError(`القاعدة غير متاحة حاليًا (${status}).`, 'network');
+                }
+                setDbSession(null);
+                throw new DbError('انتهت الجلسة. سجّل الدخول من جديد.', 'session');
+            }
+            if (problem.code === 'PGRST202') throw new DbError('لم يُشغَّل ملف documents_v1.0.sql على القاعدة بعد.', 'rejected');
+            if (/[\u0600-\u06ff]/.test(problem.message || '')) throw new DbError(problem.message, 'rejected');
+            // خطأ مؤقت في الخادم: يبقى التعديل في الصفحة وتُعاد المحاولة
+            throw new DbError(`حدثت مشكلة في القاعدة (${res.status}).`, res.status >= 500 || res.status === 429 ? 'network' : 'rejected');
+        }
+
+        function currentDbSettings() {
+            return { sponsorships, serialStart, minDays, driveMasterUrl };
+        }
+
+        function rememberDbState() {
+            dbSaved = {
+                workers: new Map(workers.map(w => [w.id, copyOf(w)])),
+                shared: new Map(sharedWorkers.map(s => [s.id, JSON.stringify(s)])),
+                settings: JSON.stringify(currentDbSettings())
+            };
+        }
+
+        function applyDbData(data) {
+            const idByCode = new Map(workers.map(w => [w.empId, w.id]));
+            dbInfo = { isManager: data.isManager, lastImport: data.lastImport };
+            workers = deduplicateWorkersList(data.workers.map(w => ({
+                ...w,
+                id: idByCode.get(w.empId) || 'db-' + encodeURIComponent(w.empId).replace(/'/g, '%27')
+            }))).workers;
+            sharedWorkers = data.sharedWorkers;
+            sponsorships = data.settings.sponsorships;
+            // كل كفالة مسجلة لعامل تظهر في القائمة، حتى لا يغيّرها فتح نافذة التعديل
+            workers.forEach(w => { if (!sponsorships.includes(w.sponsorship)) sponsorships.push(w.sponsorship); });
+            if (!sponsorships.includes('كفالة خارجية')) sponsorships.push('كفالة خارجية');
+            serialStart = data.settings.serialStart;
+            minDays = data.settings.minDays;
+            driveMasterUrl = data.settings.driveMasterUrl;
+            el('serialStartInput').value = serialStart;
+            el('minDaysInput').value = minDays;
+            el('driveMasterInput').value = driveMasterUrl;
+            dbHide.clear();
+            dbSharedDelete.clear();
+            rememberDbState();
+            dbLoadedAt = Date.now();
+            renderApp();
+            renderSharedWorkersPage();
+        }
+
+        function getDbChanges() {
+            if (!dbSaved) return null;
+            const changes = {};
+            const put = (key, value) => { (changes[key] ??= []).push(value); };
+            workers.forEach(w => {
+                const old = dbSaved.workers.get(w.id);
+                if (!old) return put('add', w);
+                const fields = {};
+                DB_WORKER_FIELDS.forEach(f => { if ((w[f] ?? '') !== (old[f] ?? '')) fields[f] = w[f] ?? ''; });
+                if (Object.keys(fields).length) put('update', { code: old.empId, fields });
+            });
+            dbHide.forEach(id => { if (dbSaved.workers.has(id)) put('hide', dbSaved.workers.get(id).empId); });
+            sharedWorkers.forEach(s => { if (dbSaved.shared.get(s.id) !== JSON.stringify(s)) put('shared', s); });
+            dbSharedDelete.forEach(id => put('sharedDelete', id));
+            if (JSON.stringify(currentDbSettings()) !== dbSaved.settings) changes.settings = currentDbSettings();
+            return Object.keys(changes).length ? changes : null;
+        }
+
+        function isEditing() {
+            return ['workerModal', 'sharedWorkerModal', 'smartMapperModal'].some(id => !el(id).classList.contains('hidden'));
+        }
+
+        function setDbBadge(text) {
+            el('teamsDbBtnLabel').textContent = text;
+        }
+
+        function scheduleDbSave(delay = 400) {
+            clearTimeout(dbSaveTimer);
+            if (!getDbChanges()) return;
+            setDbBadge('جارٍ الحفظ...');
+            dbSaveTimer = setTimeout(saveToDb, delay);
+        }
+
+        async function saveToDb() {
+            if (dbSaving) return;
+            const changes = getDbChanges();
+            if (!changes) return setDbBadge('محفوظ في القاعدة ✓');
+            dbSaving = true;
+            const before = dbSaved;
+            const sentHide = [...dbHide];
+            const sentDelete = [...dbSharedDelete];
+            const sent = copyOf({ workers, sharedWorkers, settings: currentDbSettings() });
+            try {
+                const data = await dbCall('documents_save', { p_changes: changes });
+                dbSaved = {
+                    workers: new Map(sent.workers.map(w => [w.id, w])),
+                    shared: new Map(sent.sharedWorkers.map(s => [s.id, JSON.stringify(s)])),
+                    settings: JSON.stringify(sent.settings)
+                };
+                sentHide.forEach(id => dbHide.delete(id));
+                sentDelete.forEach(id => dbSharedDelete.delete(id));
+                setDbBadge('محفوظ في القاعدة ✓');
+                if (!getDbChanges() && !isEditing()) applyDbData(data);
+            } catch (err) {
+                dbSaved = before;
+                if (err.kind === 'network') {
+                    setDbBadge('لم يُحفظ بعد');
+                    showToast(`${err.message} لم يُحفظ التعديل بعد، وستُعاد المحاولة. لا تغلق الصفحة.`, 8000);
+                    dbSaving = false;
+                    return scheduleRetry();
+                }
+                if (err.kind === 'session') {
+                    setDbBadge('سجّل الدخول');
+                    dbSaving = false;
+                    return openTeamsDbModal('انتهت الجلسة. سجّل الدخول لحفظ التعديل الأخير، ولا تغلق الصفحة.');
+                }
+                // رفضت القاعدة التعديل: تعود الصفحة إلى ما هو محفوظ فعلًا
+                showToast(err.message, 9000);
+                dbSaving = false;
+                return refreshFromDb(false, true);
+            }
+            dbSaving = false;
+            scheduleDbSave();
+        }
+
+        function scheduleRetry() {
+            clearTimeout(dbSaveTimer);
+            dbSaveTimer = setTimeout(saveToDb, 15000);
+        }
+
+        async function refreshFromDb(manual = false, discard = false) {
+            if (!dbMode) return;
+            if (!discard && (dbSaving || isEditing() || getDbChanges())) {
+                if (manual) saveToDb();
+                return;
+            }
+            try {
+                const data = await dbCall('documents_load');
+                if (!discard && (dbSaving || isEditing() || getDbChanges())) return;
+                applyDbData(data);
+                setDbBadge('متصل بالقاعدة ✓');
+                if (manual) showToast(`تم تحميل ${countText(workers.length, 'record', true)} من القاعدة`);
+            } catch (err) {
+                if (err.kind === 'session') return openTeamsDbModal(err.message);
+                setDbBadge('تعذر التحميل');
+                if (!dbSaved) return openTeamsDbModal(err.message);
+                showToast(err.message, 6000);
+            }
+        }
+
+        function showDbMessage(text) {
+            el('teamsDbMessage').textContent = text || '';
+            el('teamsDbMessage').classList.toggle('hidden', !text);
+        }
+
+        function renderTeamsDbModal() {
+            const signedIn = !!(dbSession && dbInfo);
+            const show = (id, on) => el(id).classList.toggle('hidden', !on);
+            show('teamsDbLogin', !signedIn);
+            show('teamsDbImportBox', signedIn && dbInfo.isManager);
+            show('teamsDbUndoBtn', signedIn && dbInfo.isManager && !!dbInfo.lastImport);
+            show('teamsDbReport', signedIn && !!sheetImport);
+            show('teamsDbActions', signedIn);
+            show('teamsDbStartBtn', !dbMode);
+            show('teamsDbLeaveBtn', dbMode);
+            show('teamsDbCloseBtn', !dbMode || !!dbSaved);
+            el('teamsDbStatus').textContent = !signedIn ? 'سجلات العمال مشتركة بين برنامج الوثائق ونظام الفرق'
+                : dbMode ? 'البرنامج يعمل على القاعدة المشتركة' : 'تم الدخول. ما زال البرنامج يعمل على بيانات هذا المتصفح';
+        }
+
+        async function openTeamsDbModal(message = '') {
+            showDbMessage(message);
+            el('teamsDbModal').classList.remove('hidden');
+            renderTeamsDbModal();
+            if (dbSession && !dbInfo) {
+                try {
+                    const data = await dbCall('documents_load');
+                    dbInfo = { isManager: data.isManager, lastImport: data.lastImport };
+                } catch (err) {
+                    if (err.kind !== 'network') setDbSession(null);
+                    showDbMessage(err.message);
+                }
+                renderTeamsDbModal();
+            }
+        }
+
+        function closeTeamsDbModal() {
+            el('teamsDbModal').classList.add('hidden');
+        }
+
+        async function submitTeamsDbLogin(e) {
+            e.preventDefault();
+            const btn = el('teamsDbLoginBtn');
+            btn.disabled = true;
+            showDbMessage('');
+            try {
+                const status = await dbSignIn('password', { email: el('teamsDbEmail').value.trim(), password: el('teamsDbPassword').value });
+                if (status !== 200) {
+                    throw new Error(status === 400 ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : `تسجيل الدخول غير متاح حاليًا (${status}).`);
+                }
+                el('teamsDbPassword').value = '';
+                const data = await dbCall('documents_load');
+                dbInfo = { isManager: data.isManager, lastImport: data.lastImport };
+                if (dbMode) {
+                    // تعديل ينتظر الحفظ منذ انتهاء الجلسة يُحفظ أولًا
+                    if (getDbChanges()) {
+                        closeTeamsDbModal();
+                        await saveToDb();
+                    } else {
+                        applyDbData(data);
+                        setDbBadge('متصل بالقاعدة ✓');
+                        closeTeamsDbModal();
+                    }
+                }
+            } catch (err) {
+                if (!dbInfo) setDbSession(null);
+                showDbMessage(err.message);
+            }
+            btn.disabled = false;
+            renderTeamsDbModal();
+        }
+
+        function hasUnsavedDbChanges() {
+            return dbMode && (dbSaving || !!getDbChanges());
+        }
+
+        function logoutTeamsDb() {
+            if (hasUnsavedDbChanges()) return showDbMessage('هناك تعديل لم يُحفظ بعد. انتظر حفظه ثم سجّل الخروج.');
+            if (dbSession) {
+                fetch(`${TEAMS_DB_URL}/auth/v1/logout`, { method: 'POST', keepalive: true, headers: { apikey: TEAMS_DB_KEY, Authorization: `Bearer ${dbSession.access_token}` } }).catch(() => {});
+            }
+            setDbSession(null);
+            location.reload();
+        }
+
+        function startTeamsDb() {
+            localStorage.setItem(DATA_SOURCE_KEY, 'teams');
+            location.reload();
+        }
+
+        function leaveTeamsDb() {
+            if (hasUnsavedDbChanges()) return showDbMessage('هناك تعديل لم يُحفظ بعد. انتظر حفظه أولًا.');
+            if (!confirm('ستعود إلى البيانات المحفوظة في هذا المتصفح قبل الانتقال إلى القاعدة، ولن تظهر فيها التعديلات التي أُجريت بعده. هل تريد المتابعة؟')) return;
+            localStorage.removeItem(DATA_SOURCE_KEY);
+            location.reload();
+        }
+
+        // ===== نقل بيانات Google Sheets =====
+        const SHEET_DATE_FIELDS = ['iqamaEnd', 'ajeerEnd', 'secCoEnd'];
+
+        async function readSheetForImport() {
+            if (!sheetsWebAppUrl) {
+                throw new Error('لا يوجد جدول مربوط بهذا المتصفح. افتح البرنامج من المتصفح المربوط بالجدول، أو اربطه أولًا من زر «ربط Google Sheets».');
+            }
+            // تعديلات هذا المتصفح التي لم تصل إلى الجدول تُرفع أولًا
+            if (localStorage.getItem(PENDING_KEY) && !dbMode) {
+                await pushAllToGoogleSheets(false);
+                if (localStorage.getItem(PENDING_KEY)) throw new Error('في هذا المتصفح تعديل لم يُحفظ في Google Sheets بعد. تحقق من الاتصال وحاول مرة أخرى.');
+            }
+            let data;
+            try {
+                data = await (await fetch(sheetsWebAppUrl)).json();
+            } catch (err) {
+                throw new Error('تعذرت قراءة Google Sheets. تأكد من الرابط ومن صلاحية النشر.');
+            }
+            if (!data || !data.ok || !Array.isArray(data.workers) || data.workers.length === 0) throw new Error('الجدول فارغ، أو لم يرجع بيانات صحيحة.');
+            const localWorkers = dbMode ? (JSON.parse(localStorage.getItem(STORAGE_KEY)) || []) : workers;
+            if (!restoreCardStatuses(data, localWorkers)) throw new Error('شيفرة Apps Script قديمة ولا تُرجع حالة البطاقة. حدّثها وانشر إصدارًا جديدًا، ثم أعد المحاولة.');
+
+            // التاريخ الذي لا يُفهم يُرسل كما كُتب ليظهر في التقرير، بدل أن يُحذف بصمت
+            const badDates = new Map();
+            data.workers.forEach(w => SHEET_DATE_FIELDS.forEach(f => {
+                const raw = String(w[f] || '').trim();
+                if (raw && !['-', '—', 'غير محدد'].includes(raw) && !normalizeDateValue(raw)) badDates.set(`${w.id}|${f}`, raw);
+            }));
+            const { workers: list, removedCount } = deduplicateWorkersList(data.workers);
+            list.forEach(w => SHEET_DATE_FIELDS.forEach(f => {
+                const raw = badDates.get(`${w.id}|${f}`);
+                if (raw && !w[f] && (f === 'iqamaEnd' || w.sponsorship !== 'كفالة خارجية')) w[f] = raw;
+            }));
+
+            const settings = data.settings || {};
+            const payload = { workers: list, sharedWorkers: Array.isArray(settings.sharedWorkers) ? settings.sharedWorkers : [] };
+            payload.settings = {};
+            if (Array.isArray(settings.sponsorships)) payload.settings.sponsorships = settings.sponsorships;
+            if (Number.isInteger(settings.serialStart) && settings.serialStart >= 1) payload.settings.serialStart = settings.serialStart;
+            if (Number.isInteger(settings.minDays) && settings.minDays > 0) payload.settings.minDays = settings.minDays;
+            if (typeof settings.driveMasterUrl === 'string') payload.settings.driveMasterUrl = settings.driveMasterUrl;
+            return { payload, sheetRows: data.workers.length, merged: removedCount };
+        }
+
+        async function previewSheetImport() {
+            const btn = el('teamsDbReadBtn');
+            btn.disabled = true;
+            showDbMessage('');
+            sheetImport = null;
+            renderTeamsDbModal();
+            try {
+                if (hasUnsavedDbChanges()) throw new Error('هناك تعديل لم يُحفظ بعد. انتظر حفظه أولًا.');
+                const source = await readSheetForImport();
+                const report = await dbCall('documents_import', { p_data: source.payload });
+                sheetImport = { ...source, report };
+                renderSheetImportReport();
+            } catch (err) {
+                showDbMessage(err.message);
+            }
+            btn.disabled = false;
+            renderTeamsDbModal();
+        }
+
+        function renderSheetImportReport() {
+            const { report, sheetRows, merged } = sheetImport;
+            const rows = report.rows;
+            const count = action => rows.filter(r => r.action === action).length;
+            const blocked = rows.filter(r => r.action === 'blocked');
+            const movable = rows.length - blocked.length;
+            const ltr = v => v ? `\u2066${v}\u2069` : ''; // يحفظ ترتيب «100-A» داخل النص العربي
+            const diffs = rows.flatMap(r => (r.differences || []).map(d => ({ ...d, name: r.name, code: r.code })));
+            const notes = rows.flatMap(r => (r.notes || []).map(n => `${r.name} (${ltr(r.code)}): ${n}`));
+            if (merged) notes.unshift(`سجلات مكررة برقم الإقامة نفسه دُمجت: ${merged}`);
+            if (report.onlyInDatabase) notes.push(`عمال في نظام الفرق ليسوا في الجدول، وسيظهرون في برنامج الوثائق: ${report.onlyInDatabase}`);
+            if (report.sharedNew) notes.push(`سجلات العمالة المشاركة التي ستُنقل: ${report.sharedNew}`);
+            if (report.numberJump) notes.push(`سيصبح أكبر رقم وظيفي ${report.numberJump}، ويأخذ الموظف الجديد التالي في نظام الفرق الرقم ${report.numberJump + 1}. إن لم يكن هذا مقصودًا فراجع الأرقام الوظيفية في الجدول.`);
+            if (blocked.length) notes.push('يُحسب التسلسل المجمع من ترتيب السجلات، فقد يتغير لمن يأتي بعد السجلات التي لن تُنقل إلى أن تُنقل.');
+            const stat = (label, value, color) => `<div class="rounded-xl border p-3 ${color}"><div class="text-xs font-bold">${label}</div><div class="text-2xl font-extrabold">${value}</div></div>`;
+            const table = (heads, body) => `<div class="border border-slate-200 rounded-xl overflow-auto max-h-60"><table class="w-full text-right text-xs"><thead class="bg-slate-100 font-extrabold sticky top-0"><tr>${heads.map(h => `<th class="py-2 px-2.5">${h}</th>`).join('')}</tr></thead><tbody class="divide-y divide-slate-100">${body.map(r => `<tr>${r.map(c => `<td class="py-1.5 px-2.5">${escapeHTML(c ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+            const statusText = v => ({ active: 'نشطة', pulled: 'سُحبت البطاقة', delivered: 'سُلّمت البطاقة', request_raised: 'رُفع الطلب' }[v] || v);
+            el('teamsDbReport').innerHTML = `
+                <h3 class="text-sm font-extrabold text-navy-950">التقرير: ${countText(sheetRows, 'record')} في الجدول (لم يُحفظ شيء بعد)</h3>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    ${stat('عمال جدد', count('insert'), 'bg-brand-50 border-brand-200 text-brand-800')}
+                    ${stat('تُستكمل بياناتهم', count('update'), 'bg-navy-50 border-navy-200 text-navy-800')}
+                    ${stat('دون تغيير', count('same'), 'bg-slate-50 border-slate-200 text-slate-700')}
+                    ${stat('لن يُنقلوا', blocked.length, blocked.length ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-slate-50 border-slate-200 text-slate-700')}
+                </div>
+                ${blocked.length ? `<h4 class="text-xs font-extrabold text-rose-800">لن يُنقلوا حتى تُصحَّح بياناتهم في الجدول، ثم يُعاد النقل:</h4>${table(['الاسم', 'رقم الإقامة', 'الرقم الوظيفي', 'السبب'], blocked.map(r => [r.name, r.iqama, ltr(r.code), r.reason]))}` : ''}
+                ${diffs.length ? `<h4 class="text-xs font-extrabold text-slate-800">قيم مختلفة بين الجدول ونظام الفرق (العدد: ${diffs.length}):</h4>${table(['العامل', 'الحقل', 'في نظام الفرق', 'في الجدول', 'المعتمد'], diffs.map(d => [`${d.name} (${ltr(d.code)})`, d.field, ltr(statusText(d.database)), ltr(statusText(d.sheet)), d.kept === 'sheet' ? 'قيمة الجدول' : 'قيمة نظام الفرق']))}` : ''}
+                ${notes.length ? `<ul class="list-disc pr-5 text-xs text-slate-700 space-y-1">${notes.map(n => `<li>${escapeHTML(n)}</li>`).join('')}</ul>` : ''}
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" id="teamsDbConfirmBtn" onclick="confirmSheetImport()" ${movable ? '' : 'disabled'} class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-sm font-extrabold cursor-pointer">تأكيد النقل (عدد السجلات: ${movable})</button>
+                    <button type="button" onclick="downloadSheetImportReport()" class="px-4 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold cursor-pointer">تنزيل التقرير (CSV)</button>
+                </div>`;
+        }
+
+        function downloadSheetImportReport() {
+            const actions = { insert: 'عامل جديد', update: 'تُستكمل بياناته', same: 'دون تغيير', blocked: 'لن يُنقل' };
+            downloadCSVFile([['الاسم', 'رقم الإقامة', 'الرقم الوظيفي', 'النتيجة', 'التفاصيل'], ...sheetImport.report.rows.map(r => [
+                r.name || '', r.iqama || '', r.code || '', actions[r.action],
+                [r.reason, ...(r.differences || []).map(d => `${d.field}: ${d.database} / ${d.sheet}`), ...(r.notes || [])].filter(Boolean).join('، ')
+            ])], `تقرير_نقل_البيانات_${formatDateToISO(new Date())}.csv`);
+        }
+
+        async function confirmSheetImport() {
+            const btn = el('teamsDbConfirmBtn');
+            btn.disabled = true;
+            showDbMessage('');
+            try {
+                await dbCall('documents_import', { p_data: sheetImport.payload, p_token: sheetImport.report.token });
+            } catch (err) {
+                // قد يكون النقل قد تم وانقطع الاتصال قبل وصول الرد، فيُعاد إعداد التقرير بدل الحفظ مرتين
+                sheetImport = null;
+                renderTeamsDbModal();
+                return showDbMessage(`${err.message} أعد قراءة الجدول لمعرفة ما حُفظ.`);
+            }
+            alert('تم النقل إلى القاعدة، وسيعمل البرنامج عليها من الآن. اطلب من بقية المستخدمين التوقف عن استخدام Google Sheets والدخول إلى القاعدة بحساباتهم.');
+            startTeamsDb();
+        }
+
+        async function undoSheetImport() {
+            if (hasUnsavedDbChanges()) return showDbMessage('هناك تعديل لم يُحفظ بعد. انتظر حفظه أولًا.');
+            if (!confirm('سيُحذف من القاعدة العمال الذين أضافهم آخر نقل، وتعود القيم السابقة لغيرهم. أما من عُدّلت بياناته بعد النقل فيبقى كما هو. هل تريد المتابعة؟')) return;
+            const btn = el('teamsDbUndoBtn');
+            btn.disabled = true;
+            showDbMessage('');
+            try {
+                const r = await dbCall('documents_undo_import');
+                const kept = r.kept.length ? `\nبقي كما هو:\n${r.kept.map(k => `${k.name} (${k.code}): ${k.reason}`).join('\n')}` : '';
+                alert(`تم التراجع عن النقل. حُذف من الإضافات: ${r.removed}، واستُعيدت القيم السابقة لدى: ${r.restored}.${kept}`);
+                location.reload();
+            } catch (err) {
+                showDbMessage(err.message);
+            }
+            btn.disabled = false;
+        }
+
+        function setupTeamsDb() {
+            if (!dbMode) return;
+            ['sheetsSyncBtn', 'manualSyncNowBtn', 'restoreBackupLabel', 'cleanDuplicatesBtn'].forEach(id => el(id).classList.add('hidden'));
+            el('teamsDbRefreshBtn').classList.remove('hidden');
+            window.addEventListener('beforeunload', e => { if (hasUnsavedDbChanges()) e.preventDefault(); });
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && dbSession && dbSaved && Date.now() - dbLoadedAt > 60000) refreshFromDb();
+            });
+            setDbBadge('سجّل الدخول');
+            if (dbSession) refreshFromDb();
+            else openTeamsDbModal();
         }
 
         // ==========================================
@@ -1596,6 +2124,20 @@ function formatSheetDate(val) {
             }
         }
 
+        // سكربت قديم لا يُرجع حالة الكرت: نستعيدها من الإعدادات المحفوظة، وإلا فمن بيانات هذا المتصفح (وتكون النتيجة false)
+        function restoreCardStatuses(data, localWorkers) {
+            if (!data.workers.some(w => w.cardStatus === undefined)) return true;
+            const saved = data.settings && data.settings.cardStatuses;
+            const local = new Map(localWorkers.map(w => [w.id, w.cardStatus]));
+            data.workers.forEach(w => {
+                if (w.cardStatus !== undefined) return;
+                w.cardStatus = saved
+                    ? (saved[normalizeIqamaKey(w.iqama) || w.id] || 'active')
+                    : local.get(w.id);
+            });
+            return !!saved;
+        }
+
         async function syncFromGoogleSheets(manual = false) {
             if (!sheetsWebAppUrl) return;
             // ارفع التعديلات المعلقة أولاً حتى لا يمسحها الجلب
@@ -1612,18 +2154,7 @@ function formatSheetDate(val) {
                 if (localStorage.getItem(PENDING_KEY)) return;
                 if (data && data.ok) {
                     if (Array.isArray(data.workers) && data.workers.length > 0) {
-                        // سكربت قديم لا يُرجع حالة الكرت: نستعيدها من الإعدادات المحفوظة
-                        if (data.workers.some(w => w.cardStatus === undefined)) {
-                            const saved = data.settings && data.settings.cardStatuses;
-                            const local = new Map(workers.map(w => [w.id, w.cardStatus]));
-                            data.workers.forEach(w => {
-                                if (w.cardStatus !== undefined) return;
-                                w.cardStatus = saved
-                                    ? (saved[normalizeIqamaKey(w.iqama) || w.id] || 'active')
-                                    : local.get(w.id);
-                            });
-                            if (!saved) showToast('شيفرة Apps Script قديمة — حدّثها وانشر إصداراً جديداً');
-                        }
+                        if (!restoreCardStatuses(data, workers)) showToast('شيفرة Apps Script قديمة — حدّثها وانشر إصداراً جديداً');
                         const { workers: deduped, removedCount } = deduplicateWorkersList(data.workers);
                         workers = deduped;
                         if (data.settings) {
@@ -2089,7 +2620,7 @@ function formatSheetDate(val) {
                                 <button type="button" onclick="openModal('${w.id}')" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer" title="تعديل">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
-                                <button type="button" onclick="deleteWorker('${w.id}')" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer" title="حذف">
+                                <button type="button" onclick="deleteWorker('${w.id}')" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer" title="${dbMode ? 'إيقاف متابعة الوثائق' : 'حذف'}">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
                             </div>
@@ -2218,6 +2749,12 @@ function formatSheetDate(val) {
             const form = document.getElementById('workerForm');
             form.reset();
             document.getElementById('workerId').value = id || '';
+            // الرقم الوظيفي مفتاح السجل في القاعدة: إلزامي للجديد، ولا يُغيَّر بعد الحفظ
+            const empIdInput = document.getElementById('wEmpId');
+            empIdInput.required = dbMode;
+            empIdInput.readOnly = dbMode && !!id;
+            empIdInput.title = dbMode && id ? 'لا يُغيَّر الرقم الوظيفي من برنامج الوثائق' : '';
+            empIdInput.classList.toggle('bg-slate-100', dbMode && !!id);
 
             if (id) {
                 const w = workers.find(item => item.id === id);
@@ -2302,6 +2839,7 @@ function formatSheetDate(val) {
                 const dupIdx = workers.findIndex(w => normalizeIqamaKey(w.iqama) === cleanIqama);
                 if (dupIdx >= 0) {
                     record.id = workers[dupIdx].id;
+                    if (dbMode) record.empId = workers[dupIdx].empId;
                     workers[dupIdx] = record;
                     showToast('رقم الإقامة مسجل مسبقاً — تم تحديث بياناته دون تكرار');
                 } else {
@@ -2317,9 +2855,10 @@ function formatSheetDate(val) {
 
         function deleteWorker(id) {
             workers = workers.filter(w => w.id !== id);
+            if (dbMode) dbHide.add(id);
             saveState();
             renderApp();
-            showToast('تم حذف السجل');
+            showToast(dbMode ? 'أُوقفت متابعة وثائق العامل، وبقي سجله في نظام الفرق' : 'تم حذف السجل');
         }
 
         function addHijriDaysToGregorianDate(baseIsoDate, hijriDaysToAdd = 90) {
@@ -3111,6 +3650,7 @@ function formatSheetDate(val) {
             let updatedCount = 0;
             let addedCount = 0;
             let unknownStatusCount = 0;
+            let missingCodeCount = 0;
 
             smartRows.forEach((row, i) => {
                 const m = buildMappedRecordFromRow(row);
@@ -3138,7 +3678,7 @@ function formatSheetDate(val) {
                     workers[existingIdx] = {
                         ...old,
                         name: m.name || old.name,
-                        empId: m.empId || old.empId,
+                        empId: dbMode ? old.empId : (m.empId || old.empId),
                         bloodType: m.bloodType || old.bloodType || '',
                         cardStatus: isExt ? 'active' : (importedStatus || old.cardStatus || 'active'),
                         serialLetter: m.serialLetter ? m.serialLetter.toUpperCase() : old.serialLetter,
@@ -3155,6 +3695,10 @@ function formatSheetDate(val) {
                 } else if (mode === 'merge_and_add' && m.name) {
                     const key = `${iqama}_${i}`;
                     if (smartNewRecordSelections[key] === false) return;
+                    if (dbMode && !m.empId) {
+                        missingCodeCount++;
+                        return;
+                    }
 
                     const sponsorship = m.sponsorship || 'كفالة المؤسسة';
                     if (!sponsorships.includes(sponsorship)) {
@@ -3191,9 +3735,9 @@ function formatSheetDate(val) {
             renderApp();
             closeSmartMapperModal();
 
-            const statusNote = unknownStatusCount > 0
+            const statusNote = (unknownStatusCount > 0
                 ? ` — تعذّر التعرف على حالة البطاقة في بعض السجلات (العدد: ${unknownStatusCount})، فلم تتغيّر حالتها`
-                : '';
+                : '') + (missingCodeCount > 0 ? ` — لم يُضف من ليس له رقم وظيفي (العدد: ${missingCodeCount})` : '');
             if (mode === 'update_existing_only') {
                 showToast(`تمت المطابقة برقم الإقامة بنجاح (عدد العمال المحدَّثة بياناتهم: ${updatedCount})${statusNote}`);
             } else {
@@ -3531,6 +4075,7 @@ function formatSheetDate(val) {
 
         function deleteSharedWorker(id) {
             sharedWorkers = sharedWorkers.filter(item => item.id !== id);
+            if (dbMode) dbSharedDelete.add(id);
             saveState();
             renderSharedWorkersPage();
             showToast('تم حذف السجل من قائمة العمالة المشاركة');
@@ -3613,7 +4158,7 @@ function formatSheetDate(val) {
 
         function importBackupJSON(event) {
             const file = event.target.files[0];
-            if (!file) return;
+            if (!file || dbMode) return;
             const reader = new FileReader();
             reader.onload = function (e) {
                 try {
@@ -3655,18 +4200,26 @@ function formatSheetDate(val) {
                 .replace(/"/g, '&quot;');
         }
 
-        function showToast(msg) {
+        function showToast(msg, duration = 3500) {
             const toast = document.getElementById('toast');
             document.getElementById('toastMsg').textContent = msg;
             toast.classList.remove('hidden');
             clearTimeout(window._toastTimer);
             window._toastTimer = setTimeout(() => {
                 toast.classList.add('hidden');
-            }, 3500);
+            }, duration);
         }
 
         document.addEventListener('DOMContentLoaded', () => {
             try {
+                if (dbMode) {
+                    // رابط الجدول لازم لإعادة النقل فقط
+                    sheetsWebAppUrl = localStorage.getItem(SHEETS_URL_KEY) || '';
+                    renderApp();
+                    renderSharedWorkersPage();
+                    setupTeamsDb();
+                    return;
+                }
                 loadState();
                 workers = deduplicateWorkersList(workers).workers;
                 saveState(true);
