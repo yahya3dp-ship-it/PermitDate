@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.3)</title>
+    <title>متابعة وثائق العمالة (v3.4)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <script>
@@ -62,7 +62,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.3</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.4</span>
                     </div>
                     <p class="text-xs text-navy-100">عقد أجير (20 ر.س، بحد أقصى 180 يوماً) • الإقامة (90 يوماً هجرياً) • بطاقة سكيكو (57.5 ر.س) • عامل مشارك</p>
                 </div>
@@ -1037,6 +1037,13 @@ function formatSheetDate(val) {
 
                 <div id="teamsDbReport" class="hidden space-y-3"></div>
 
+                <div id="teamsDbTestBox" class="hidden bg-rose-50/60 border border-rose-200 rounded-xl p-4 space-y-2.5">
+                    <h3 class="text-sm font-extrabold text-rose-900">حذف البيانات التجريبية</h3>
+                    <p class="text-xs text-slate-600">تظهر لك السجلات التي لم تأتِ من جدول Google، ومعها الأمثلة المدمجة في البرنامج، فتختار التجريبي منها. لا يُحذف شيء إلا بعد أن تراجع اختيارك وتؤكده.</p>
+                    <button type="button" id="teamsDbTestBtn" onclick="loadTestData()" class="px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 disabled:opacity-60 text-xs sm:text-sm font-bold cursor-pointer">عرض البيانات التجريبية</button>
+                    <div id="teamsDbTestList" class="space-y-3"></div>
+                </div>
+
                 <div id="teamsDbActions" class="hidden pt-3 border-t border-slate-200 flex flex-wrap items-center gap-2">
                     <button type="button" id="teamsDbStartBtn" onclick="startTeamsDb()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold cursor-pointer">بدء العمل على القاعدة</button>
                     <button type="button" onclick="logoutTeamsDb()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold cursor-pointer">تسجيل الخروج</button>
@@ -1603,7 +1610,7 @@ function formatSheetDate(val) {
                 setDbSession(null);
                 throw new DbError('انتهت الجلسة. سجّل الدخول من جديد.', 'session');
             }
-            if (problem.code === 'PGRST202') throw new DbError('لم يُشغَّل ملف documents_v1.1.sql على القاعدة بعد.', 'rejected');
+            if (problem.code === 'PGRST202') throw new DbError('لم يُشغَّل ملف documents_v1.2.sql على القاعدة بعد.', 'rejected');
             if (/[\u0600-\u06ff]/.test(problem.message || '')) throw new DbError(problem.message, 'rejected');
             // خطأ مؤقت في الخادم: يبقى التعديل في الصفحة وتُعاد المحاولة
             // نص الخطأ يحدد السبب. وأخطاء الفئة 22 قد تحمل قيمة من بيانات العمال، فيُعرض رمزها وحده
@@ -1761,6 +1768,7 @@ function formatSheetDate(val) {
             show('teamsDbImportBox', signedIn && dbInfo.isManager);
             show('teamsDbUndoBtn', signedIn && dbInfo.isManager && !!dbInfo.lastImport);
             show('teamsDbReport', signedIn && !!sheetImport);
+            show('teamsDbTestBox', signedIn && dbInfo.isManager);
             show('teamsDbActions', signedIn);
             show('teamsDbStartBtn', !dbMode);
             show('teamsDbLeaveBtn', dbMode);
@@ -1874,20 +1882,31 @@ function formatSheetDate(val) {
                 const raw = String(w[f] || '').trim();
                 if (raw && !['-', '—', 'غير محدد'].includes(raw) && !normalizeDateValue(raw)) badDates.set(`${w.id}|${f}`, raw);
             }));
-            const { workers: list, removedCount } = deduplicateWorkersList(data.workers);
+            const { workers: fullList, removedCount } = deduplicateWorkersList(data.workers);
+            const firstSerial = Number.isInteger(data.settings?.serialStart) && data.settings.serialStart >= 1 ? data.settings.serialStart : DEFAULT_SERIAL_START;
+            const serials = new Map(fullList.map((w, i) => [w, `${firstSerial + i}-${w.serialLetter}`]));
+            // الأمثلة المدمجة في البرنامج قد تكون رُفعت إلى الجدول من قبل، فلا تُنقل إلى القاعدة
+            const list = fullList.filter(w => !isBuiltInSample(w));
+            if (!list.length) throw new Error('لا يوجد في الجدول إلا الأمثلة المدمجة في البرنامج، فلا شيء لنقله.');
             list.forEach(w => SHEET_DATE_FIELDS.forEach(f => {
                 const raw = badDates.get(`${w.id}|${f}`);
                 if (raw && !w[f] && (f === 'iqamaEnd' || w.sponsorship !== 'كفالة خارجية')) w[f] = raw;
             }));
 
             const settings = data.settings || {};
-            const payload = { workers: list, sharedWorkers: Array.isArray(settings.sharedWorkers) ? settings.sharedWorkers : [] };
+            const payload = { workers: list, sharedWorkers: (Array.isArray(settings.sharedWorkers) ? settings.sharedWorkers : []).filter(w => !isBuiltInSample(w)) };
             payload.settings = {};
             if (Array.isArray(settings.sponsorships)) payload.settings.sponsorships = settings.sponsorships;
             if (Number.isInteger(settings.serialStart) && settings.serialStart >= 1) payload.settings.serialStart = settings.serialStart;
             if (Number.isInteger(settings.minDays) && settings.minDays > 0) payload.settings.minDays = settings.minDays;
             if (typeof settings.driveMasterUrl === 'string') payload.settings.driveMasterUrl = settings.driveMasterUrl;
-            return { payload, sheetRows: data.workers.length, merged: removedCount };
+            return { payload, sheetRows: data.workers.length, merged: removedCount, samples: fullList.length - list.length, serials: list.map(w => serials.get(w)), typedCodes: new Set() };
+        }
+
+        function isBuiltInSample(w) {
+            const nameKey = name => String(name || '').replace(/\s+/g, '');
+            return [...getInitialDemoWorkers(), ...getInitialSharedWorkers()]
+                .some(d => d.iqama === normalizeIqamaKey(w.iqama) && nameKey(d.name) === nameKey(w.name));
         }
 
         async function previewSheetImport() {
@@ -1909,9 +1928,40 @@ function formatSheetDate(val) {
             renderTeamsDbModal();
         }
 
+        // أرقام وظيفية كتبها المدير في التقرير لمن خانتهم فارغة في الجدول
+        async function applyTypedCodes() {
+            const typed = [...document.querySelectorAll('#teamsDbReport [data-row]')];
+            if (!typed.some(input => input.value.trim())) return showDbMessage('اكتب الرقم الوظيفي أولًا.');
+            const btn = el('teamsDbCodesBtn');
+            btn.disabled = true;
+            showDbMessage('');
+            const payload = copyOf(sheetImport.payload);
+            const typedCodes = new Set(sheetImport.typedCodes);
+            typed.forEach(input => {
+                const row = Number(input.dataset.row);
+                payload.workers[row].empId = input.value.trim();
+                typedCodes.add(row);
+            });
+            try {
+                const report = await dbCall('documents_import', { p_data: payload });
+                sheetImport = { ...sheetImport, payload, typedCodes, report };
+                renderSheetImportReport();
+            } catch (err) {
+                showDbMessage(err.message);
+                btn.disabled = false;
+            }
+        }
+
         function renderSheetImportReport() {
-            const { report, sheetRows, merged } = sheetImport;
-            const rows = report.rows;
+            const { report, sheetRows, merged, samples, serials, typedCodes, payload } = sheetImport;
+            const rows = report.rows; // بترتيب payload.workers نفسه
+            const needsCode = (row, i) => row.action === 'blocked' && (!row.code || typedCodes.has(i));
+            const blockedCells = rows.flatMap((row, i) => row.action !== 'blocked' ? [] : [[
+                escapeHTML(row.name || ''), escapeHTML(row.iqama || ''), `<span dir="ltr">${escapeHTML(serials[i])}</span>`,
+                needsCode(row, i) ? `<input type="text" data-row="${i}" value="${escapeHTML(payload.workers[i].empId || '')}" dir="ltr" maxlength="30" autocomplete="off" aria-label="الرقم الوظيفي للعامل ${escapeHTML(row.name || '')}" class="w-24 px-2 py-1 rounded-lg border border-slate-300 text-xs focus:border-navy-600 focus:outline-none" />` : `<span dir="ltr">${escapeHTML(row.code)}</span>`,
+                escapeHTML(row.code ? row.reason : 'خانة «الرقم الوظيفي» (العمود E) فارغة في الجدول')
+            ]]);
+            const missingCodes = rows.some(needsCode);
             const count = action => rows.filter(r => r.action === action).length;
             const blocked = rows.filter(r => r.action === 'blocked');
             const movable = rows.length - blocked.length;
@@ -1919,12 +1969,13 @@ function formatSheetDate(val) {
             const diffs = rows.flatMap(r => (r.differences || []).map(d => ({ ...d, name: r.name, code: r.code })));
             const notes = rows.flatMap(r => (r.notes || []).map(n => `${r.name} (${ltr(r.code)}): ${n}`));
             if (merged) notes.unshift(`سجلات مكررة برقم الإقامة نفسه دُمجت: ${merged}`);
+            if (samples) notes.unshift(`أمثلة تجريبية مدمجة في البرنامج وُجدت في الجدول، ولن تُنقل: ${samples}`);
             if (report.onlyInDatabase) notes.push(`عمال في نظام الفرق ليسوا في الجدول، وسيظهرون في برنامج الوثائق: ${report.onlyInDatabase}`);
             if (report.sharedNew) notes.push(`سجلات العمالة المشاركة التي ستُنقل: ${report.sharedNew}`);
             if (report.numberJump) notes.push(`سيصبح أكبر رقم وظيفي ${report.numberJump}، ويأخذ الموظف الجديد التالي في نظام الفرق الرقم ${report.numberJump + 1}. إن لم يكن هذا مقصودًا فراجع الأرقام الوظيفية في الجدول.`);
             if (blocked.length) notes.push('يُحسب التسلسل المجمع من ترتيب السجلات، فقد يتغير لمن يأتي بعد السجلات التي لن تُنقل إلى أن تُنقل.');
             const stat = (label, value, color) => `<div class="rounded-xl border p-3 ${color}"><div class="text-xs font-bold">${label}</div><div class="text-2xl font-extrabold">${value}</div></div>`;
-            const table = (heads, body) => `<div class="border border-slate-200 rounded-xl overflow-auto max-h-60"><table class="w-full text-right text-xs"><thead class="bg-slate-100 font-extrabold sticky top-0"><tr>${heads.map(h => `<th class="py-2 px-2.5">${h}</th>`).join('')}</tr></thead><tbody class="divide-y divide-slate-100">${body.map(r => `<tr>${r.map(c => `<td class="py-1.5 px-2.5">${escapeHTML(c ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+            const table = (heads, body, isHtml = false) => `<div class="border border-slate-200 rounded-xl overflow-auto max-h-60"><table class="w-full text-right text-xs"><thead class="bg-slate-100 font-extrabold sticky top-0"><tr>${heads.map(h => `<th class="py-2 px-2.5">${h}</th>`).join('')}</tr></thead><tbody class="divide-y divide-slate-100">${body.map(r => `<tr>${r.map(c => `<td class="py-1.5 px-2.5">${isHtml ? c : escapeHTML(c ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
             const statusText = v => ({ active: 'نشطة', pulled: 'سُحبت البطاقة', delivered: 'سُلّمت البطاقة', request_raised: 'رُفع الطلب' }[v] || v);
             el('teamsDbReport').innerHTML = `
                 <h3 class="text-sm font-extrabold text-navy-950">التقرير: ${countText(sheetRows, 'record')} في الجدول (لم يُحفظ شيء بعد)</h3>
@@ -1934,7 +1985,11 @@ function formatSheetDate(val) {
                     ${stat('دون تغيير', count('same'), 'bg-slate-50 border-slate-200 text-slate-700')}
                     ${stat('لن يُنقلوا', blocked.length, blocked.length ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-slate-50 border-slate-200 text-slate-700')}
                 </div>
-                ${blocked.length ? `<h4 class="text-xs font-extrabold text-rose-800">لن يُنقلوا حتى تُصحَّح بياناتهم في الجدول، ثم يُعاد النقل:</h4>${table(['الاسم', 'رقم الإقامة', 'الرقم الوظيفي', 'السبب'], blocked.map(r => [r.name, r.iqama, ltr(r.code), r.reason]))}` : ''}
+                ${blocked.length ? `<h4 class="text-xs font-extrabold text-rose-800">لن يُنقلوا حتى تُصحَّح بياناتهم:</h4>${table(['الاسم', 'رقم الإقامة', 'التسلسل المجمع', 'الرقم الوظيفي', 'السبب'], blockedCells, true)}` : ''}
+                ${missingCodes ? `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
+                    <p class="text-xs text-slate-700">التسلسل المجمع رقم يحسبه البرنامج من ترتيب العامل، وليس رقمه الوظيفي. اكتب الرقم الوظيفي في خانته أعلاه ثم أعد إعداد التقرير، ولا يلزم تعديل الجدول.</p>
+                    <button type="button" id="teamsDbCodesBtn" onclick="applyTypedCodes()" class="px-4 py-2 rounded-xl bg-navy-600 hover:bg-navy-700 disabled:opacity-60 text-white text-xs sm:text-sm font-bold cursor-pointer">اعتماد الأرقام وإعادة إعداد التقرير</button>
+                </div>` : ''}
                 ${diffs.length ? `<h4 class="text-xs font-extrabold text-slate-800">قيم مختلفة بين الجدول ونظام الفرق (العدد: ${diffs.length}):</h4>${table(['العامل', 'الحقل', 'في نظام الفرق', 'في الجدول', 'المعتمد'], diffs.map(d => [`${d.name} (${ltr(d.code)})`, d.field, ltr(statusText(d.database)), ltr(statusText(d.sheet)), d.kept === 'sheet' ? 'قيمة الجدول' : 'قيمة نظام الفرق']))}` : ''}
                 ${notes.length ? `<ul class="list-disc pr-5 text-xs text-slate-700 space-y-1">${notes.map(n => `<li>${escapeHTML(n)}</li>`).join('')}</ul>` : ''}
                 <div class="flex flex-wrap gap-2">
@@ -1965,6 +2020,131 @@ function formatSheetDate(val) {
             }
             alert('تم النقل إلى القاعدة، وسيعمل البرنامج عليها من الآن. اطلب من بقية المستخدمين التوقف عن استخدام Google Sheets والدخول إلى القاعدة بحساباتهم.');
             startTeamsDb();
+        }
+
+        // ===== حذف البيانات التجريبية =====
+        const TEST_BUTTON = 'px-4 py-2 rounded-xl disabled:opacity-60 text-xs sm:text-sm font-bold cursor-pointer';
+        let testData = null; // { items, protected, selected }
+
+        async function loadTestData() {
+            const btn = el('teamsDbTestBtn');
+            btn.disabled = true;
+            showDbMessage('');
+            try {
+                if (hasUnsavedDbChanges()) throw new Error('هناك تعديل لم يُحفظ بعد. انتظر حفظه أولًا.');
+                const data = await dbCall('documents_test_data');
+                testData = { ...data, selected: new Set(data.items.filter(i => i.sample && !testItemLock(i)).map(i => i.key)) };
+                renderTestData();
+                deletePendingPhotos().catch(() => {}); // ما تعذّر حذفه في مرة سابقة
+            } catch (err) {
+                closeTestData();
+                showDbMessage(err.message);
+            }
+            btn.disabled = false;
+        }
+
+        function closeTestData() {
+            testData = null;
+            el('teamsDbTestList').innerHTML = '';
+        }
+
+        // جدول آخر يعتمد على العامل، فلا يُحذف سجله من هنا
+        function testItemLock(item) {
+            const link = item.links.find(l => !l.owned);
+            return link ? `لا يُحذف: مستخدم في جدول ${link.table}` : '';
+        }
+
+        function testItemExtras(item) {
+            return [
+                item.requests ? `طلبات التوظيف: ${item.requests}` : '',
+                ...item.links.filter(l => l.owned).map(l => `${l.table}: ${l.count}`),
+                item.photos ? `الصور: ${item.photos}` : ''
+            ].filter(Boolean).join('، ');
+        }
+
+        function testDataTable(items, selectable) {
+            const kinds = { worker: 'عامل', request: 'طلب توظيف', shared: 'عمالة مشاركة' };
+            const cell = v => `<td class="py-1.5 px-2.5">${v}</td>`;
+            const heads = [...(selectable ? [''] : []), 'النوع', 'الاسم', 'الرقم الوظيفي', 'رقم الإقامة', 'التاريخ', 'المصدر', selectable ? 'ملاحظات' : 'يُحذف معه'];
+            return `<div class="bg-white border border-slate-200 rounded-xl overflow-auto max-h-72"><table class="w-full text-right text-xs"><thead class="bg-slate-100 font-extrabold sticky top-0"><tr>${heads.map(h => `<th class="py-2 px-2.5 whitespace-nowrap">${h}</th>`).join('')}</tr></thead><tbody class="divide-y divide-slate-100">${items.map(item => {
+                const lock = testItemLock(item);
+                const details = selectable
+                    ? [lock, ...item.hints, item.inactive ? 'غير نشط' : '', testItemExtras(item)].filter(Boolean).join('، ')
+                    : testItemExtras(item) || '-';
+                return `<tr>${selectable ? cell(`<input type="checkbox" data-key="${escapeHTML(item.key)}" ${testData.selected.has(item.key) ? 'checked' : ''} ${lock ? 'disabled' : ''} onchange="toggleTestItem(this)" aria-label="اختيار ${escapeHTML(item.name || '')}" class="w-4 h-4 cursor-pointer" />`) : ''}${
+                    cell(kinds[item.kind])}${cell(`<strong>${escapeHTML(item.name || '')}</strong>`)}${cell(`<span dir="ltr">${escapeHTML(item.code || '')}</span>`)}${cell(escapeHTML(item.iqama || ''))}${cell(`<span class="whitespace-nowrap">${escapeHTML(item.at || '')}</span>`)}${cell(escapeHTML(item.source))}${cell(escapeHTML(details))}</tr>`;
+            }).join('')}</tbody></table></div>`;
+        }
+
+        function renderTestData() {
+            const { items, selected } = testData;
+            const safe = `<p class="text-xs text-slate-600">عمال الجدول المنقولون (العدد: ${testData.protected}) محميون، فلا يظهرون هنا ولا يُحذفون.</p>`;
+            el('teamsDbTestList').innerHTML = !items.length
+                ? `<p class="text-sm font-bold text-brand-800">لا توجد سجلات تجريبية. كل ما في القاعدة جاء من الجدول.</p>${safe}`
+                : `${safe}
+                <p class="text-xs font-bold text-rose-800">قد تكون بين هذه السجلات سجلات حقيقية، مثل موظف جديد قدّم طلبًا أو أُضيف بعد النقل. اختر التجريبي وحده. المختار مسبقًا هو الأمثلة المدمجة في البرنامج فقط.</p>
+                ${testDataTable(items, true)}
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="testReviewBtn" onclick="reviewTestData()" ${selected.size ? '' : 'disabled'} class="${TEST_BUTTON} bg-rose-700 hover:bg-rose-800 text-white">مراجعة المختار قبل حذفه (<span id="testCount">${selected.size}</span>)</button>
+                    <button type="button" onclick="selectAllTestData(true)" class="${TEST_BUTTON} bg-white hover:bg-slate-50 text-slate-700 border border-slate-300">اختيار الكل</button>
+                    <button type="button" onclick="selectAllTestData(false)" class="${TEST_BUTTON} bg-white hover:bg-slate-50 text-slate-700 border border-slate-300">إلغاء الاختيار</button>
+                </div>`;
+        }
+
+        function toggleTestItem(box) {
+            testData.selected[box.checked ? 'add' : 'delete'](box.dataset.key);
+            el('testCount').textContent = testData.selected.size;
+            el('testReviewBtn').disabled = !testData.selected.size;
+        }
+
+        function selectAllTestData(all) {
+            testData.selected = new Set(all ? testData.items.filter(i => !testItemLock(i)).map(i => i.key) : []);
+            renderTestData();
+        }
+
+        function reviewTestData() {
+            const chosen = testData.items.filter(i => testData.selected.has(i.key));
+            const photos = chosen.reduce((sum, i) => sum + i.photos, 0);
+            el('teamsDbTestList').innerHTML = `
+                <h4 class="text-sm font-extrabold text-rose-900">سيُحذف نهائيًا من القاعدة ما يلي (العدد: ${chosen.length})، ولم يُحذف شيء بعد:</h4>
+                ${testDataTable(chosen, false)}
+                <p class="text-xs text-slate-700">يُحذف السجل من برنامج الوثائق ومن نظام الفرق معًا.${photos ? ` وتُحذف الصور (العدد: ${photos})، ولا يمكن استعادتها.` : ''}</p>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" id="testDeleteBtn" onclick="deleteTestData()" class="${TEST_BUTTON} bg-rose-700 hover:bg-rose-800 text-white">تأكيد الحذف النهائي (العدد: ${chosen.length})</button>
+                    <button type="button" id="testBackBtn" onclick="renderTestData()" class="${TEST_BUTTON} bg-white hover:bg-slate-50 text-slate-700 border border-slate-300">رجوع دون حذف</button>
+                </div>`;
+        }
+
+        async function deleteTestData() {
+            if (hasUnsavedDbChanges()) return showDbMessage('هناك تعديل لم يُحفظ بعد. انتظر حفظه أولًا.');
+            const chosen = testData.items.filter(i => testData.selected.has(i.key));
+            el('testDeleteBtn').disabled = el('testBackBtn').disabled = true;
+            showDbMessage('');
+            let result;
+            try {
+                result = await dbCall('documents_delete_test_data', { p_items: chosen.map(({ key, stamp }) => ({ key, stamp })) });
+            } catch (err) {
+                closeTestData();
+                return showDbMessage(err.kind === 'rejected' ? err.message : `${err.message} اعرض القائمة من جديد لمعرفة ما حُذف.`);
+            }
+            const photosLeft = await deletePendingPhotos().catch(() => -1);
+            sheetImport = null; // التقرير السابق أُعدّ قبل الحذف
+            closeTestData();
+            renderTeamsDbModal();
+            await refreshFromDb(false, true);
+            el('teamsDbTestList').innerHTML = `<p role="status" class="text-sm font-bold text-brand-800">تم الحذف. عدد السجلات المحذوفة: ${result.deleted}.${photosLeft ? ' تعذّر حذف بعض الصور، وستُعاد المحاولة عند عرض القائمة مرة أخرى.' : ''}</p>`;
+        }
+
+        // تحذف الصفحة صور السجلات المحذوفة، ولا تسمح القاعدة بحذف غيرها. تعيد عدد الصور المتبقية
+        async function deletePendingPhotos() {
+            const files = await dbCall('pending_photo_deletions');
+            if (!files.length) return 0;
+            await fetch(`${TEAMS_DB_URL}/storage/v1/object/worker-documents`, {
+                method: 'DELETE',
+                headers: { apikey: TEAMS_DB_KEY, Authorization: `Bearer ${dbSession.access_token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prefixes: files })
+            });
+            return (await dbCall('pending_photo_deletions')).length;
         }
 
         async function undoSheetImport() {
