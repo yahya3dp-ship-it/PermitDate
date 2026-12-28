@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.7)</title>
+    <title>متابعة وثائق العمالة (v3.9)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <script>
@@ -48,6 +48,8 @@
         thead .col-actions { background: #f1f5f9; }
         tbody tr.bg-rose-50\/40 .col-actions { background: #fff9fa; }
         tbody tr:hover .col-actions { background: #f8fafc; }
+        /* خانة ناقصة في نافذة العامل عند فتحها من شاشة بيانات الموظفين */
+        .needs-value { background: #fffbeb !important; border-color: #b45309 !important; }
     </style>
 </head>
 <body class="bg-navy-50 text-slate-800 min-h-screen flex flex-col">
@@ -62,7 +64,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.7</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.9</span>
                     </div>
                     <p class="text-xs text-navy-100">عقد أجير (20 ر.س، بحد أقصى 180 يوماً) • الإقامة (90 يوماً هجرياً) • بطاقة سكيكو (57.5 ر.س) • عامل مشارك</p>
                 </div>
@@ -107,6 +109,10 @@
                     <i class="fa-solid fa-people-arrows"></i>
                     <span>عامل مشارك</span>
                     <span id="tabCountShared" class="px-2 py-0.5 rounded-full bg-slate-500/25 text-[11px] font-mono">0</span>
+                </button>
+                <button type="button" id="tabBtnEmployees" onclick="switchPageTab('employees')" class="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition">
+                    <i class="fa-solid fa-address-book"></i>
+                    <span>بيانات الموظفين</span>
                 </button>
             </div>
         </div>
@@ -405,6 +411,49 @@
         </div>
     </section>
 
+    <!-- الصفحة الثالثة: بيانات الموظفين وما ينقصها -->
+    <section id="employeesPage" class="hidden max-w-[1680px] w-full mx-auto px-4 py-5 flex-1 space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-extrabold text-navy-600">بيانات الموظفين</h2>
+                    <p id="empSummary" class="text-xs text-slate-600" aria-live="polite"></p>
+                </div>
+                <button type="button" onclick="exportEmployeesCSV()" class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span>تصدير القائمة المعروضة</span>
+                </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="relative flex-1 min-w-[230px]">
+                    <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="empSearchInput" oninput="renderEmployeesPage()" aria-label="البحث في الموظفين" placeholder="ابحث بالاسم أو رقم الإقامة أو الرقم الوظيفي أو رقم الجواز..." class="w-full pr-10 pl-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-navy-600 focus:outline-none text-xs sm:text-sm" />
+                </div>
+                <select id="empSortSelect" onchange="renderEmployeesPage()" aria-label="ترتيب القائمة" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-bold text-slate-700 cursor-pointer">
+                    <option value="missing">ترتيب: الأكثر نقصًا أولًا</option>
+                    <option value="name">ترتيب: الاسم</option>
+                    <option value="code">ترتيب: الرقم الوظيفي</option>
+                </select>
+            </div>
+            <div id="empNotice" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold"></div>
+            <div class="space-y-2">
+                <div class="text-xs font-extrabold text-slate-700">البيانات الناقصة <span class="font-normal text-slate-600">(عند اختيار أكثر من نوع يظهر من ينقصه أيٌّ منها)</span></div>
+                <div id="empFilterBar" class="flex flex-wrap items-center gap-2"></div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-right border-collapse">
+                    <thead id="empTableHead"></thead>
+                    <tbody id="empTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                </table>
+            </div>
+            <p id="empEmptyState" class="hidden py-12 text-center font-bold text-slate-600"></p>
+        </div>
+        <p class="text-xs text-slate-600">لا تشمل القائمة العمالة المشاركة، ولا غير النشطين، ولا من أُوقفت متابعة وثائقهم.</p>
+    </section>
+
     <!-- نافذة إضافة / تعديل عامل مشارك -->
     <div id="sharedWorkerModal" class="hidden fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-6">
@@ -531,7 +580,7 @@
     </div>
 
     <!-- نافذة إضافة / تعديل عامل أساسي -->
-    <div id="workerModal" class="hidden fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div id="workerModal" class="hidden fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-6">
             <div class="px-6 py-4 bg-navy-600 border-b-4 border-brand-500 text-white flex items-center justify-between">
                 <h2 id="modalTitle" class="text-base sm:text-lg font-bold">إضافة عامل جديد</h2>
@@ -540,6 +589,7 @@
 
             <form id="workerForm" onsubmit="saveWorker(event)" class="p-6 space-y-4">
                 <input type="hidden" id="workerId" />
+                <p id="wMissingNote" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold"></p>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div class="sm:col-span-2">
@@ -1621,6 +1671,7 @@ function formatSheetDate(val) {
             dbLoadedAt = Date.now();
             renderApp();
             renderSharedWorkersPage();
+            if (activePageTab === 'employees') loadEmployees();
         }
 
         function getDbChanges() {
@@ -2518,28 +2569,17 @@ function formatSheetDate(val) {
         }
 
         function switchPageTab(tabName) {
-            activePageTab = tabName === 'shared' ? 'shared' : 'main';
-            const mainPage = document.getElementById('mainWorkersPage');
-            const sharedPage = document.getElementById('sharedWorkersPage');
-            const btnMain = document.getElementById('tabBtnMain');
-            const btnShared = document.getElementById('tabBtnShared');
-            const mainAddBtn = document.getElementById('mainAddWorkerBtn');
-
-            if (activePageTab === 'shared') {
-                if (mainPage) mainPage.classList.add('hidden');
-                if (sharedPage) sharedPage.classList.remove('hidden');
-                if (mainAddBtn) mainAddBtn.classList.add('hidden');
-                if (btnMain) btnMain.className = 'px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition';
-                if (btnShared) btnShared.className = 'px-4 py-1.5 rounded-xl bg-white text-navy-600 text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-xs cursor-pointer transition';
-                renderSharedWorkersPage();
-            } else {
-                if (sharedPage) sharedPage.classList.add('hidden');
-                if (mainPage) mainPage.classList.remove('hidden');
-                if (mainAddBtn) mainAddBtn.classList.remove('hidden');
-                if (btnMain) btnMain.className = 'px-4 py-1.5 rounded-xl bg-white text-navy-600 text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-xs cursor-pointer transition';
-                if (btnShared) btnShared.className = 'px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition';
-                renderApp();
-            }
+            activePageTab = ['shared', 'employees'].includes(tabName) ? tabName : 'main';
+            const tabs = { main: ['mainWorkersPage', 'tabBtnMain'], shared: ['sharedWorkersPage', 'tabBtnShared'], employees: ['employeesPage', 'tabBtnEmployees'] };
+            Object.entries(tabs).forEach(([name, [page, btn]]) => {
+                const on = name === activePageTab;
+                el(page).classList.toggle('hidden', !on);
+                el(btn).className = `px-4 py-1.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 cursor-pointer transition ${on ? 'bg-white text-navy-600 font-extrabold shadow-xs' : 'bg-white/10 hover:bg-white/20 text-white font-bold'}`;
+            });
+            el('mainAddWorkerBtn').classList.toggle('hidden', activePageTab === 'shared');
+            if (activePageTab === 'shared') renderSharedWorkersPage();
+            else renderApp();
+            if (activePageTab === 'employees') loadEmployees();
         }
 
         function updatePageTabCounters() {
@@ -2551,6 +2591,7 @@ function formatSheetDate(val) {
 
         function renderApp() {
             updatePageTabCounters();
+            if (activePageTab === 'employees') renderEmployeesPage();
             const search = (document.getElementById('searchInput').value || '').trim().toLowerCase();
 
             let countTotal = workers.length;
@@ -2914,10 +2955,12 @@ function formatSheetDate(val) {
             empIdInput.readOnly = dbMode && !!id;
             empIdInput.title = dbMode && id ? 'لا يُغيَّر الرقم الوظيفي من برنامج الوثائق' : '';
             empIdInput.classList.toggle('bg-slate-100', dbMode && !!id);
-            // عامل في القاعدة لم تصدر إقامته بعد: يمكن تعديل بقية بياناته دون رقم إقامة
-            const noIqamaYet = dbMode && !!id && !workers.find(w => w.id === id)?.iqama;
-            document.getElementById('wIqama').required = !noIqamaYet;
-            document.getElementById('wIqamaEnd').required = !noIqamaYet;
+            // عامل في القاعدة تنقصه معلومة: يمكن تعديل بقية بياناته قبل اكتمالها، ولا يُمحى ما سُجّل منها
+            const recorded = dbMode && id ? workers.find(w => w.id === id) : null;
+            document.getElementById('wName').required = !recorded || !!recorded.name;
+            document.getElementById('wIqama').required = !recorded || !!recorded.iqama;
+            document.getElementById('wIqamaEnd').required = !recorded || !!recorded.iqamaEnd;
+            markMissingInputs([]);
 
             if (id) {
                 const w = workers.find(item => item.id === id);
@@ -2951,7 +2994,7 @@ function formatSheetDate(val) {
             handleSponsorshipChange();
             updateSerialPreview();
             document.getElementById('workerModal').classList.remove('hidden');
-            renderWorkerExtra(id);
+            return renderWorkerExtra(id);
         }
 
         function closeModal() {
@@ -3024,6 +3067,7 @@ function formatSheetDate(val) {
             saveState();
             closeModal();
             renderApp();
+            if (activePageTab === 'employees') loadEmployees();
         }
 
         function deleteWorker(id) {
@@ -4390,6 +4434,177 @@ function formatSheetDate(val) {
                 else if (err.kind === 'session') { hideDateCheck(); openTeamsDbModal(`${err.message} لم يُحفظ التصحيح، فأعد المراجعة بعد الدخول.`); }
                 else setDateCheckError(err.message);
             }
+        }
+
+        // ==========================================
+        // صفحة بيانات الموظفين
+        // ==========================================
+        let employeeExtra = null; // آخر ما حُمّل من البيانات الإضافية، ويبقى معروضًا أثناء إعادة التحميل
+        let employeeLoading = false;
+        let employeeFilters = []; // فارغ: الكل
+
+        // جوال سعودي: 05xxxxxxxx أو 5xxxxxxxx، ومعه 966 أو دونه. تعيد: none | saudi | incomplete | foreign
+        function phoneKind(value) {
+            const kinds = westernDigits(cleanText(value)).split(/[/,،;؛|]+/).map(part => part.replace(/\D/g, '')).filter(Boolean).map(digits => {
+                const local = digits.replace(/^(00)?9660?/, '').replace(/^0(?=5)/, '');
+                if (/^5\d{8}$/.test(local)) return 'saudi';
+                return /^((00)?966|05)/.test(digits) ? 'incomplete' : 'foreign';
+            });
+            return ['saudi', 'incomplete', 'foreign'].find(kind => kinds.includes(kind)) || 'none';
+        }
+
+        const isCitizenId = e => /^1\d{9}$/.test(e.iqama);
+        // needs: معلومة لا يراها كل حساب، فلا يُفحص نقصها إلا لمن يراها. input: خانتها في نافذة العامل
+        const EMPLOYEE_CHECKS = [
+            { key: 'noIqama', label: 'لم تصدر له إقامة بعد', input: '#wIqama', test: e => !e.iqama },
+            { key: 'badIqama', label: 'رقم الإقامة غير صحيح', input: '#wIqama', test: e => e.iqama && !/^[12]\d{9}$/.test(e.iqama) },
+            { key: 'noIqamaEnd', label: 'نهاية الإقامة غير مسجّلة', input: '#wIqamaEnd', test: e => e.iqama && !isCitizenId(e) && !e.iqamaEnd },
+            { key: 'noPhone', label: 'لا يوجد رقم جوال', needs: 'phone', test: e => phoneKind(e.phone) === 'none' },
+            { key: 'foreignPhone', label: 'رقم الجوال ليس سعوديًا', needs: 'phone', test: e => phoneKind(e.phone) === 'foreign' },
+            { key: 'badPhone', label: 'رقم جوال سعودي غير صحيح', needs: 'phone', test: e => phoneKind(e.phone) === 'incomplete' },
+            { key: 'noPassport', label: 'رقم الجواز غير مسجّل', needs: 'passportNo', test: e => !e.passportNo && !isCitizenId(e) },
+            { key: 'noNationality', label: 'الجنسية غير مسجّلة', needs: 'nationality', test: e => !e.nationality },
+            { key: 'noBlood', label: 'فصيلة الدم غير مسجّلة', input: '#wBloodType', test: e => !e.bloodType },
+            { key: 'noArabicName', label: 'الاسم العربي غير مسجّل', input: '#wName', test: e => !/[\u0621-\u064a]/.test(e.name) }
+        ];
+
+        const seesEmployeeField = key => !!employeeExtra?.fields.some(f => f.key === key);
+        const employeeChecks = () => EMPLOYEE_CHECKS.filter(c => !c.needs || seesEmployeeField(c.needs));
+
+        async function loadEmployees() {
+            if (!dbMode || !dbSaved) return renderEmployeesPage();
+            employeeLoading = true;
+            renderEmployeesPage();
+            await loadDbExtra();
+            employeeLoading = false;
+            if (dbExtra) employeeExtra = dbExtra;
+            renderEmployeesPage();
+        }
+
+        function employeeList() {
+            const checks = employeeChecks();
+            return workers.map(w => {
+                const extra = employeeExtra?.values[w.empId] || {};
+                const e = {
+                    id: w.id, empId: w.empId || '', name: w.name || '', iqama: cleanIqama(w.iqama), iqamaEnd: w.iqamaEnd || '', bloodType: w.bloodType || '',
+                    nameEn: extra.nameEn || '', phone: extra.phone || '', passportNo: extra.passportNo || '', nationality: extra.nationality || ''
+                };
+                e.missing = checks.filter(c => c.test(e));
+                return e;
+            });
+        }
+
+        function shownEmployees(all) {
+            const search = textKey(el('empSearchInput').value);
+            const digits = search.replace(/\s/g, '');
+            const list = all.filter(e => {
+                if (search && !textKey(`${e.name} ${e.nameEn} ${e.empId} ${e.iqama} ${e.passportNo} ${e.nationality}`).includes(search)
+                    && !(/^\d{4,}$/.test(digits) && westernDigits(e.phone).replace(/\D/g, '').includes(digits.replace(/^0/, '')))) return false;
+                if (!employeeFilters.length) return true;
+                if (employeeFilters[0] === 'incomplete') return e.missing.length > 0;
+                if (employeeFilters[0] === 'complete') return !e.missing.length;
+                return e.missing.some(c => employeeFilters.includes(c.key));
+            });
+            const byName = (a, b) => (a.name || a.nameEn).localeCompare(b.name || b.nameEn, 'ar');
+            const order = {
+                missing: (a, b) => b.missing.length - a.missing.length || byName(a, b),
+                name: byName,
+                code: (a, b) => a.empId.localeCompare(b.empId, 'en', { numeric: true })
+            };
+            return list.sort(order[el('empSortSelect').value]);
+        }
+
+        // «الكل» و«بياناتهم ناقصة» و«مكتملة» يُختار أحدها وحده، وأنواع النقص تجتمع
+        function toggleEmployeeFilter(key) {
+            const alone = ['incomplete', 'complete'];
+            if (key === 'all') employeeFilters = [];
+            else if (employeeFilters.includes(key)) employeeFilters = employeeFilters.filter(f => f !== key);
+            else employeeFilters = alone.includes(key) ? [key] : [...employeeFilters.filter(f => !alone.includes(f)), key];
+            renderEmployeesPage();
+            document.querySelector(`#empFilterBar [data-emp-filter="${key}"]`)?.focus();
+        }
+
+        function renderEmployeesPage() {
+            const notice = !dbMode ? 'يعمل البرنامج الآن على بيانات هذا المتصفح. لعرض الجوال والجنسية ورقم الجواز افتح «قاعدة نظام الفرق» وسجّل الدخول.'
+                : !dbSaved ? 'سجّل الدخول من «قاعدة نظام الفرق» لعرض الموظفين.'
+                : employeeLoading && !employeeExtra ? 'جارٍ تحميل بقية البيانات...'
+                : !employeeLoading && dbExtraProblem ? `تعذّر تحميل الجنسية ورقم الجواز وبقية البيانات الإضافية. ${dbExtraProblem}` : '';
+            el('empNotice').textContent = notice;
+            el('empNotice').classList.toggle('hidden', !notice);
+
+            const checks = employeeChecks();
+            employeeFilters = employeeFilters.filter(f => ['incomplete', 'complete'].includes(f) || checks.some(c => c.key === f));
+            const all = employeeList();
+            const incomplete = all.filter(e => e.missing.length).length;
+            const list = shownEmployees(all);
+            el('empSummary').textContent = `المعروض: ${countText(list.length, 'worker')} من أصل ${all.length}. من تنقصهم بيانات: ${incomplete}.`;
+
+            const chips = [['all', 'الكل', all.length], ['incomplete', 'كل من بياناتهم ناقصة', incomplete], ['complete', 'مكتملو البيانات', all.length - incomplete],
+                ...checks.map(c => [c.key, c.label, all.filter(e => e.missing.includes(c)).length])];
+            el('empFilterBar').innerHTML = chips.map(([key, label, count]) => {
+                const on = key === 'all' ? !employeeFilters.length : employeeFilters.includes(key);
+                return `<button type="button" data-emp-filter="${key}" aria-pressed="${on}" onclick="toggleEmployeeFilter('${key}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition ${on ? 'bg-navy-600 border-navy-600 text-white' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'}">${label} <span class="font-mono">${count}</span></button>`;
+            }).join('');
+
+            const columns = employeeColumns();
+            el('empTableHead').innerHTML = `<tr class="bg-slate-100 border-b border-slate-200 text-slate-700 text-xs font-extrabold">${columns.map(c => `<th class="py-3 px-3 whitespace-nowrap">${c.label}</th>`).join('')}<th class="py-3 px-3">البيانات الناقصة</th><th class="col-actions py-3 px-2 text-center">الإجراء</th></tr>`;
+            el('empTableBody').innerHTML = list.map(e => `
+                <tr class="hover:bg-slate-50 align-top">
+                    ${columns.map(c => `<td class="py-3 px-3 ${c.wide ? 'min-w-[170px]' : 'whitespace-nowrap'}">${c.html(e)}</td>`).join('')}
+                    <td class="py-3 px-3 min-w-[220px]">${e.missing.length
+                        ? `<div class="flex flex-wrap gap-1">${e.missing.map(c => `<span class="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-300 text-amber-950 text-[11px] font-bold">${c.label}</span>`).join('')}</div>`
+                        : '<span class="text-xs font-bold text-brand-700">مكتملة</span>'}</td>
+                    <td class="col-actions py-3 px-2 text-center whitespace-nowrap">
+                        <button type="button" onclick="openEmployee('${e.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${e.missing.length ? 'bg-brand-600 hover:bg-brand-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">${e.missing.length ? 'إكمال البيانات' : 'تعديل'}</button>
+                    </td>
+                </tr>`).join('');
+            el('empEmptyState').classList.toggle('hidden', list.length > 0);
+            el('empEmptyState').textContent = all.length ? 'لا يوجد موظفون مطابقون للبحث أو التصفية الحالية' : 'لا توجد بيانات موظفين لعرضها';
+        }
+
+        function employeeColumns() {
+            const code = value => value ? `<span dir="ltr" class="font-mono text-slate-800">${escapeHTML(value)}</span>` : '<span class="text-slate-500">—</span>';
+            const text = value => value ? escapeHTML(value) : '<span class="text-slate-500">—</span>';
+            return [
+                { label: 'الموظف', wide: true, value: e => e.name || e.nameEn, html: e => `<div class="font-extrabold text-slate-900 text-sm">${escapeHTML(e.name || e.nameEn || 'بلا اسم')}</div>${e.nameEn && e.nameEn !== e.name && e.name ? `<div dir="ltr" class="text-right text-xs text-slate-600">${escapeHTML(e.nameEn)}</div>` : ''}` },
+                { label: 'الرقم الوظيفي', value: e => e.empId, html: e => code(e.empId) },
+                { label: 'رقم الإقامة', value: e => e.iqama, html: e => code(e.iqama) },
+                { label: 'نهاية الإقامة', value: e => e.iqamaEnd, html: e => code(e.iqamaEnd) },
+                { label: 'رقم الجوال', needs: 'phone', value: e => e.phone, html: e => code(e.phone) },
+                { label: 'الجنسية', needs: 'nationality', value: e => e.nationality, html: e => text(e.nationality) },
+                { label: 'رقم الجواز', needs: 'passportNo', value: e => e.passportNo, html: e => code(e.passportNo) },
+                { label: 'فصيلة الدم', value: e => e.bloodType, html: e => code(e.bloodType) }
+            ].filter(c => !c.needs || seesEmployeeField(c.needs));
+        }
+
+        function markMissingInputs(missing) {
+            document.querySelectorAll('#workerForm .needs-value').forEach(input => input.classList.remove('needs-value'));
+            missing.forEach(c => document.querySelector(c.input || `#wExtraFields [data-extra="${c.needs}"]`)?.classList.add('needs-value'));
+            el('wMissingNote').classList.toggle('hidden', !missing.length);
+            el('wMissingNote').textContent = missing.length ? `الخانات المظللة تحتاج إلى إكمال: ${missing.map(c => c.label).join('، ')}. يمكنك حفظ المتوفر منها الآن وإكمال الباقي لاحقًا.` : '';
+        }
+
+        // يفتح نافذة العامل نفسها، ويظلل الخانات الناقصة
+        async function openEmployee(id) {
+            const missing = employeeList().find(e => e.id === id)?.missing || [];
+            const loaded = openModal(id);
+            markMissingInputs(missing);
+            await loaded;
+            if (el('workerId').value !== id || el('workerModal').classList.contains('hidden')) return;
+            markMissingInputs(missing);
+            // الاسم المسجّل بالإنجليزية ينتقل إلى خانته، فلا يضيع عند كتابة الاسم العربي مكانه
+            const nameEn = document.querySelector('#wExtraFields [data-extra="nameEn"]');
+            if (nameEn && !nameEn.value && missing.some(c => c.key === 'noArabicName')) nameEn.value = el('wName').value;
+            if (missing.some(c => c.needs)) el('wExtraBox').open = true;
+        }
+
+        function exportEmployeesCSV() {
+            const list = shownEmployees(employeeList());
+            if (!list.length) return showToast('لا يوجد موظفون في القائمة المعروضة لتصديرهم');
+            const columns = employeeColumns();
+            downloadCSVFile([[...columns.map(c => c.label), 'البيانات الناقصة'],
+                ...list.map(e => [...columns.map(c => c.value(e)), e.missing.map(c => c.label).join('، ')])], `بيانات_الموظفين_${formatDateToISO(new Date())}.csv`);
+            showToast(`تم تصدير بيانات ${countText(list.length, 'worker', true)}`);
         }
 
         // ==========================================
