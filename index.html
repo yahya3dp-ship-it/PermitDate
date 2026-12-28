@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.6)</title>
+    <title>متابعة وثائق العمالة (v3.7)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <script>
@@ -62,7 +62,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.6</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.7</span>
                     </div>
                     <p class="text-xs text-navy-100">عقد أجير (20 ر.س، بحد أقصى 180 يوماً) • الإقامة (90 يوماً هجرياً) • بطاقة سكيكو (57.5 ر.س) • عامل مشارك</p>
                 </div>
@@ -155,6 +155,11 @@
                     <span>الاستيراد الذكي من Excel</span>
                     <input type="file" id="csvUploadInput" accept=".xlsx,.xlsm,.xls,.csv,.txt" onchange="handleSmartFileUpload(event)" class="hidden" />
                 </label>
+
+                <button type="button" onclick="openDateCheck()" class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer" title="مراجعة التواريخ التي قد يكون اليوم والشهر فيها معكوسين">
+                    <i class="fa-solid fa-calendar-check"></i>
+                    <span>مراجعة التواريخ</span>
+                </button>
 
                 <button type="button" onclick="downloadSampleCSV()" class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer" title="تحميل ملف نموذج تجريبي">
                     <i class="fa-solid fa-download"></i>
@@ -842,6 +847,31 @@ function formatSheetDate(val) {
         </div>
     </div>
 
+    <!-- نافذة مراجعة التواريخ التي قد يكون اليوم والشهر فيها معكوسين -->
+    <div id="dateCheckModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl overflow-hidden my-6">
+            <div class="px-6 py-4 bg-navy-600 border-b-4 border-brand-500 text-white flex items-center justify-between gap-3">
+                <h2 class="text-base sm:text-lg font-extrabold">مراجعة التواريخ</h2>
+                <button type="button" onclick="closeDateCheck()" aria-label="إغلاق" class="text-navy-100 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-4 sm:p-6 space-y-3">
+                <p class="text-sm text-slate-700">في هذه التواريخ يحتمل أن يكون اليوم والشهر معكوسين، لأن كليهما لا يزيد على 12. قارن كل تاريخ بالوثيقة نفسها، ثم انقر التاريخ المطابق لها. لا يتغيّر شيء قبل الحفظ.</p>
+                <p class="text-xs text-slate-600">إن كانت لديك التواريخ الصحيحة في ملف Excel، فابدأ بالاستيراد الذكي: ما يطابق الملف لا يظهر هنا. ويحفظ هذا المتصفح ما راجعته، فلا يظهر لك مرة أخرى.</p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="dateCheckField" onchange="renderDateCheck()" aria-label="نوع التاريخ" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
+                    <input type="text" id="dateCheckSearch" oninput="renderDateCheck()" placeholder="ابحث بالاسم أو رقم الإقامة" aria-label="بحث" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                    <button type="button" onclick="downloadDateCheck()" class="px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-sm font-bold cursor-pointer">تنزيل القائمة</button>
+                </div>
+                <p id="dateCheckNotice" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold"></p>
+                <div id="dateCheckList" class="max-h-[46vh] overflow-auto border border-slate-200 rounded-xl"></div>
+            </div>
+            <div class="px-4 sm:px-6 py-4 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
+                <p id="dateCheckError" role="alert" class="hidden w-full px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-bold"></p>
+                <button type="button" id="dateCheckSaveBtn" onclick="saveDateCheck()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-extrabold cursor-pointer"></button>
+            </div>
+        </div>
+    </div>
+
     <!-- نافذة التقرير الدوري الموحد للموارد ومسؤول التصاريح وتجديد الإقامات -->
     <div id="periodicReportModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-6xl overflow-hidden my-6">
@@ -985,7 +1015,7 @@ function formatSheetDate(val) {
                 </div>
 
                 <div id="smartUndoBox" class="hidden bg-navy-50/70 border border-navy-200 rounded-xl p-4 space-y-2.5">
-                    <h3 class="text-sm font-extrabold text-navy-950">آخر استيراد ذكي أو نقل</h3>
+                    <h3 class="text-sm font-extrabold text-navy-950">آخر استيراد ذكي أو نقل أو تصحيح تواريخ</h3>
                     <p id="smartUndoInfo" class="text-xs text-slate-600"></p>
                     <button type="button" id="smartUndoBtn" onclick="undoSmartImport()" class="px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 disabled:opacity-60 text-xs sm:text-sm font-bold cursor-pointer">التراجع عنه</button>
                 </div>
@@ -1449,30 +1479,20 @@ function formatSheetDate(val) {
             }
             const raw = String(val).trim();
             if (!raw || raw === '-' || raw === '—' || raw === 'غير محدد') return '';
+            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
 
-            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-                return raw;
+            const text = westernDigits(cleanText(raw)).replace(/\s*\(.*?\)\s*/g, ' ').replace(/[T ]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?( ?[ap]m)?$/i, '').trim();
+            const ymd = text.match(/^(\d{4})[/.\- ](\d{1,2})[/.\- ](\d{1,2})$/);
+            if (ymd) return isoDate(+ymd[1], +ymd[2], +ymd[3]);
+            // التاريخ المكتوب نصًا يُقرأ باليوم أولًا، ولا يُقرأ بالشهر أولًا إلا إذا كان الجزء الثاني أكبر من 12
+            const dm = dayMonthText(text);
+            if (dm) {
+                const year = dm[3].length === 2 ? 2000 + +dm[3] : +dm[3];
+                return +dm[2] > 12 ? isoDate(year, +dm[1], +dm[2]) : isoDate(year, +dm[2], +dm[1]);
             }
-
-            const slashMatch = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-            if (slashMatch) {
-                const p1 = Number(slashMatch[1]);
-                const p2 = Number(slashMatch[2]);
-                const year = slashMatch[3];
-                const month = p1 > 12 ? p2 : p1;
-                const day = p1 > 12 ? p1 : p2;
-                if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-                    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                }
-            }
-
-            const cleanedStr = raw.replace(/\s*\(.*?\)\s*/g, ' ').trim();
-            const parsed = new Date(cleanedStr);
-            if (!isNaN(parsed.getTime())) {
-                return formatDateToISO(parsed);
-            }
-
-            return '';
+            // لا يُترك للمتصفح تفسير تاريخ رقمي، لأنه يقرأ الشهر أولًا
+            const parsed = /[a-z]/i.test(text) && !/^\d{1,2}[/.\- ]\d/.test(text) ? new Date(text) : NaN;
+            return isNaN(parsed) ? '' : formatDateToISO(parsed);
         }
 
         // ==========================================
@@ -1720,7 +1740,7 @@ function formatSheetDate(val) {
             const last = signedIn && dbMode && dbExtra?.lastImport;
             show('smartUndoBox', !!last);
             renderCustomFields(signedIn && dbMode);
-            if (last) el('smartUndoInfo').textContent = `الملف: ${last.source}، التاريخ: ${last.at.slice(0, 10)}، عدد من تغيّرت بياناتهم: ${last.workers}`;
+            if (last) el('smartUndoInfo').textContent = `المصدر: ${last.source}، التاريخ: ${last.at.slice(0, 10)}، عدد من تغيّرت بياناتهم: ${last.workers}`;
             show('teamsDbStartBtn', !dbMode);
             show('teamsDbLeaveBtn', dbMode);
             show('teamsDbCloseBtn', !dbMode || !!dbSaved);
@@ -3458,14 +3478,14 @@ function formatSheetDate(val) {
             const last = dbExtra?.lastImport;
             if (!last) return;
             if (hasUnsavedDbChanges()) return showDbMessage('هناك تعديل لم يُحفظ بعد. انتظر حفظه أولًا.');
-            if (!confirm(`ستعود القيم التي غيّرها استيراد الملف «${last.source}» إلى ما كانت عليه. ما عُدّل بعده يبقى كما هو، ومن أُضيف من العمال لا يُحذف. هل تريد المتابعة؟`)) return;
+            if (!confirm(`ستعود القيم التي غيّرتها العملية «${last.source}» إلى ما كانت عليه. ما عُدّل بعده يبقى كما هو، ومن أُضيف من العمال لا يُحذف. هل تريد المتابعة؟`)) return;
             const btn = el('smartUndoBtn');
             btn.disabled = true;
             showDbMessage('');
             try {
                 const r = await dbCall('documents_fields_undo', { p_id: last.id });
                 closeTeamsDbModal();
-                showToast(`تم التراجع عن الاستيراد. القيم المستعادة: ${r.restored}${r.kept ? `، وما بقي كما هو لأنه عُدّل بعده: ${r.kept}` : ''}`, 8000);
+                showToast(`تم التراجع. القيم المستعادة: ${r.restored}${r.kept ? `، وما بقي كما هو لأنه عُدّل بعده: ${r.kept}` : ''}`, 8000);
                 await refreshFromDb(false, true);
             } catch (err) {
                 showDbMessage(err.message);
@@ -4054,6 +4074,7 @@ function formatSheetDate(val) {
                 });
             });
             problems.sort((a, b) => a.row - b.row);
+            if (!smartMove) markDatesChecked(review.same.map(x => [x.worker, x.field, currentSmartValue(x.worker, x.field)]));
             smartReview = review;
             showSmartStep('review');
             renderSmartReview();
@@ -4080,11 +4101,14 @@ function formatSheetDate(val) {
                     <p class="text-xs text-slate-600">تبقى القيمة المسجّلة كما هي، إلا ما تختار استبداله.${smartMove ? ' وما لا تستبدله يبقى في المعلومة القديمة.' : ''}</p>
                     ${groups(r.conflicts).map(g => {
                         const all = g.items.every(x => x.replace);
+                        const swapped = g.items.filter(isSwappedConflict).length;
                         return `<div class="space-y-1.5"><label class="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer">
                             <input type="checkbox" ${all ? 'checked' : ''} onchange="setSmartReplace(${r.fields.indexOf(g.field)}, -1, this.checked)" class="w-4 h-4" /> ${escapeHTML(g.field.label)} (${g.items.length}): استبدال الكل</label>
+                            ${swapped ? `<div class="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900"><span class="flex-1 min-w-[200px]">تواريخ اليوم والشهر فيها معكوسان بين المسجّل والملف: ${swapped}. طابق واحدًا أو اثنين منها بالوثيقة نفسها قبل استبدالها.</span>
+                                <button type="button" onclick="setSmartReplace(${r.fields.indexOf(g.field)}, -2, true)" class="px-3 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 font-bold cursor-pointer">اختيار المعكوسة فقط</button></div>` : ''}
                             ${smartTable(['استبدال', 'العامل', 'رقم الإقامة', 'المسجّل الآن', smartMove ? 'في المعلومة القديمة' : 'في الملف'], g.items.map((x, i) => `<tr class="${x.replace ? 'bg-amber-50' : ''}">
                                 <td class="py-2 px-2.5"><input type="checkbox" ${x.replace ? 'checked' : ''} onchange="setSmartReplace(${r.fields.indexOf(g.field)}, ${i}, this.checked)" aria-label="استبدال ${escapeHTML(g.field.label)} للعامل ${escapeHTML(x.worker.name)}" class="w-4 h-4 cursor-pointer" /></td>
-                                ${td(x.worker.name, 'font-bold')}${td(x.worker.iqama)}${td(showSmartValue(x.field, x.old), x.replace ? 'line-through text-slate-500' : 'font-bold')}${td(showSmartValue(x.field, x.value), x.replace ? 'font-bold text-brand-700' : '')}</tr>`))}</div>`;
+                                ${td(x.worker.name, 'font-bold')}${td(x.worker.iqama)}${td(showSmartValue(x.field, x.old), x.replace ? 'line-through text-slate-500' : 'font-bold')}<td class="py-2 px-2.5 ${x.replace ? 'font-bold text-brand-700' : ''}"><bdi>${escapeHTML(showSmartValue(x.field, x.value))}</bdi>${isSwappedConflict(x) ? ' <span class="inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">اليوم والشهر معكوسان</span>' : ''}</td></tr>`))}</div>`;
                     }).join('')}</section>`;
             }
             if (r.adds.length) {
@@ -4118,8 +4142,15 @@ function formatSheetDate(val) {
                 : `حفظ${count ? ` ${countText(count, 'value', true)}` : ''}${added ? `${count ? '، و' : ' '}إضافة ${countText(added, 'worker', true)}` : ''}`;
         }
 
+        const isSwappedConflict = x => x.field.kind === 'date' && swapDayMonth(x.old) === x.value;
+
+        // i: رقم الصف، أو -1 للكل، أو -2 للتواريخ المعكوسة وحدها
         function setSmartReplace(fieldIndex, i, on) {
             const items = smartReview.conflicts.filter(x => x.field === smartReview.fields[fieldIndex]);
+            if (i === -2) {
+                items.forEach(x => { x.replace = isSwappedConflict(x); });
+                return keepSmartScroll(renderSmartReview);
+            }
             (i < 0 ? items : [items[i]]).forEach(x => { x.replace = on; });
             keepSmartScroll(renderSmartReview);
         }
@@ -4169,11 +4200,15 @@ function formatSheetDate(val) {
             });
             const summary = [saved.length ? `المعلومات المحفوظة: ${saved.length}` : '', newWorkers.length ? `العمال المضافون: ${newWorkers.length}` : ''].filter(Boolean).join('، ');
 
+            const markImported = () => !smartMove && markDatesChecked([...saved.map(x => [x.worker, x.field, x.value]),
+                ...r.fresh.filter(p => p.add).flatMap(p => p.values.map(v => [{ empId: p.code, iqama: p.iqama }, v.field, v.value]))]);
+
             if (!dbExtra) {
                 saved.forEach(x => { x.worker[x.field.key] = x.field.key === 'firstIssue' ? x.value === 'true' : x.value; });
                 workers.push(...newWorkers);
                 workers.forEach(w => { if (w.sponsorship && !sponsorships.includes(w.sponsorship)) sponsorships.push(w.sponsorship); });
                 workers = deduplicateWorkersList(workers).workers;
+                markImported();
                 closeSmartMapperModal();
                 saveState();
                 renderApp();
@@ -4199,6 +4234,7 @@ function formatSheetDate(val) {
             setSmartError('');
             try {
                 await dbCall('documents_fields_save', { p_data: { source: smartFileName, retire: smartMove, newFields, add: newWorkers, changes: list } });
+                markImported();
                 closeSmartMapperModal();
                 showToast(`${movedField ? `تم النقل. عدد العمال: ${list.length}` : `تم الاستيراد. ${summary}`}. يمكن التراجع عنه من نافذة «قاعدة نظام الفرق».`, 9000);
                 await refreshFromDb(false, true);
@@ -4210,6 +4246,150 @@ function formatSheetDate(val) {
                 else setSmartError(err.message);
             }
             el('smartBackBtn').disabled = false;
+        }
+
+        // ==========================================
+        // مراجعة التواريخ التي قد يكون اليوم والشهر فيها معكوسين
+        // ==========================================
+        const DATES_CHECKED_KEY = 'sec_dates_checked_v1';
+        const MONTH_NAMES = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+        let dateCheckRows = []; // [{worker, field, old, swapped, pick}]، وpick هو التاريخ الذي اختاره المستخدم
+
+        // التاريخ نفسه بعد تبديل اليوم والشهر، وفارغ إن لم يحتمل التبديل
+        function swapDayMonth(iso) {
+            const [, y, m, d] = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/) || [];
+            return y && m !== d && +d <= 12 ? `${y}-${d}-${m}` : '';
+        }
+
+        // بصمة للتاريخ المراجَع، حتى لا تُكتب بيانات العمال نفسها في المتصفح. وإذا تغيّر التاريخ تغيّرت فعاد إلى القائمة
+        function dateMark(worker, field, iso) {
+            let h = 2166136261;
+            for (const c of `${worker.empId || worker.iqama}|${field.key}|${iso}`) h = Math.imul(h ^ c.codePointAt(0), 16777619);
+            return (h >>> 0).toString(36);
+        }
+
+        function checkedDates() {
+            try { return new Set(JSON.parse(localStorage.getItem(DATES_CHECKED_KEY)) || []); } catch (err) { return new Set(); }
+        }
+
+        function markDatesChecked(list) {
+            const marks = checkedDates();
+            list.forEach(([worker, field, iso]) => { if (field.kind === 'date' && swapDayMonth(iso)) marks.add(dateMark(worker, field, iso)); });
+            try { localStorage.setItem(DATES_CHECKED_KEY, JSON.stringify([...marks])); } catch (err) { /* لا يمنع امتلاء التخزين الحفظ */ }
+        }
+
+        async function openDateCheck() {
+            if (dbMode && (!dbSession || !dbSaved)) return openTeamsDbModal('سجّل الدخول أولًا لمراجعة التواريخ.');
+            if (hasUnsavedDbChanges()) return showToast('انتظر حتى يُحفظ التعديل الأخير، ثم افتح المراجعة.', 6000);
+            await loadDbExtra();
+            const marks = checkedDates();
+            const fields = smartFields().filter(f => f.kind === 'date');
+            dateCheckRows = fields.flatMap(field => workers.map(worker => {
+                const old = currentSmartValue(worker, field);
+                return { worker, field, old, swapped: swapDayMonth(old), pick: '' };
+            })).filter(x => x.swapped && !marks.has(dateMark(x.worker, x.field, x.old)));
+            el('dateCheckSearch').value = '';
+            el('dateCheckField').innerHTML = `<option value="">كل التواريخ (${dateCheckRows.length})</option>` + fields.map(f => [f, dateCheckRows.filter(x => x.field === f).length])
+                .filter(([, n]) => n).map(([f, n]) => `<option value="${escapeHTML(f.key)}">${escapeHTML(f.label)} (${n})</option>`).join('');
+            const notice = dbMode && !dbExtra ? `تظهر تواريخ الإقامة وأجير وسكيكو فقط. ${dbExtraProblem}` : '';
+            el('dateCheckNotice').textContent = notice;
+            el('dateCheckNotice').classList.toggle('hidden', !notice);
+            setDateCheckError('');
+            renderDateCheck();
+            el('dateCheckList').scrollTop = 0;
+            el('dateCheckModal').classList.remove('hidden');
+        }
+
+        function closeDateCheck() {
+            if (dateCheckRows.some(x => x.pick) && !confirm('اخترت تواريخ ولم تحفظها بعد. هل تريد الإغلاق دون حفظ؟')) return;
+            hideDateCheck();
+        }
+
+        function hideDateCheck() {
+            el('dateCheckModal').classList.add('hidden');
+            dateCheckRows = [];
+        }
+
+        function setDateCheckError(text) {
+            el('dateCheckError').textContent = text;
+            el('dateCheckError').classList.toggle('hidden', !text);
+        }
+
+        function shownDateRows() {
+            const key = el('dateCheckField').value;
+            const search = textKey(el('dateCheckSearch').value);
+            return dateCheckRows.filter(x => (!key || x.field.key === key) && (!search || textKey(`${x.worker.name} ${x.worker.iqama} ${x.worker.empId}`).includes(search)));
+        }
+
+        function renderDateCheck() {
+            const choice = (x, iso) => {
+                const [y, m, d] = iso.split('-').map(Number);
+                const on = x.pick === iso;
+                return `<td class="py-2 px-2"><button type="button" aria-pressed="${on}" onclick="pickDate(${dateCheckRows.indexOf(x)}, '${iso}')" class="w-full min-w-[104px] px-2 py-1.5 rounded-lg border text-center cursor-pointer ${on ? 'bg-brand-600 border-brand-600 text-white' : 'bg-white border-slate-300 hover:bg-slate-50 text-slate-800'}">
+                    <span class="block font-extrabold">${d} ${MONTH_NAMES[m - 1]} ${y}</span><bdi class="block text-[11px]">${iso}</bdi></button></td>`;
+            };
+            const rows = shownDateRows();
+            el('dateCheckList').innerHTML = !rows.length ? `<p class="p-6 text-center text-sm text-slate-600">${dateCheckRows.length ? 'لا توجد نتائج لهذا البحث.' : 'لا توجد تواريخ تحتاج إلى مراجعة.'}</p>`
+                : `<table class="w-full text-right border-collapse text-xs"><thead class="bg-slate-100 text-slate-700 font-extrabold sticky top-0 z-10"><tr>${['العامل', 'التاريخ', 'المسجّل الآن', 'بعد تبديل اليوم والشهر', 'الوثائق'].map(h => `<th class="py-2 px-2.5">${h}</th>`).join('')}</tr></thead>
+                    <tbody class="divide-y divide-slate-100">${rows.map(x => `<tr><td class="py-2 px-2.5"><span class="block font-bold">${escapeHTML(x.worker.name)}</span><bdi class="text-slate-500">${escapeHTML(x.worker.iqama)}</bdi></td>
+                        <td class="py-2 px-2.5">${escapeHTML(x.field.label)}</td>${choice(x, x.old)}${choice(x, x.swapped)}
+                        <td class="py-2 px-2.5">${/^https?:\/\//i.test(x.worker.driveUrl || '') ? `<a href="${escapeHTML(x.worker.driveUrl)}" target="_blank" rel="noopener" class="font-bold text-navy-600 underline">فتح</a>` : '—'}</td></tr>`).join('')}</tbody></table>`;
+            const fixes = dateCheckRows.filter(x => x.pick === x.swapped).length;
+            const right = dateCheckRows.filter(x => x.pick === x.old).length;
+            el('dateCheckSaveBtn').disabled = !fixes && !right;
+            el('dateCheckSaveBtn').textContent = [fixes ? `تصحيح المعكوس (${fixes})` : '', right ? `تأكيد الصحيح (${right})` : ''].filter(Boolean).join(' و') || 'اختر التاريخ الصحيح أولًا';
+        }
+
+        function pickDate(index, iso) {
+            const x = dateCheckRows[index];
+            x.pick = x.pick === iso ? '' : iso;
+            const box = el('dateCheckList');
+            const [top, left] = [box.scrollTop, box.scrollLeft];
+            renderDateCheck();
+            box.scrollTop = top;
+            box.scrollLeft = left;
+        }
+
+        function downloadDateCheck() {
+            downloadCSVFile([['العامل', 'رقم الإقامة', 'الرقم الوظيفي', 'التاريخ', 'المسجّل الآن', 'بعد تبديل اليوم والشهر'],
+                ...shownDateRows().map(x => [x.worker.name, x.worker.iqama, x.worker.empId, x.field.label, x.old, x.swapped])], `تواريخ_للمراجعة_${formatDateToISO(new Date())}.csv`);
+        }
+
+        async function saveDateCheck() {
+            const picked = dateCheckRows.filter(x => x.pick);
+            const fixes = picked.filter(x => x.pick === x.swapped);
+            const btn = el('dateCheckSaveBtn');
+            btn.disabled = true;
+            btn.textContent = 'جارٍ الحفظ...';
+            setDateCheckError('');
+            try {
+                if (fixes.length && dbExtra) {
+                    const changes = new Map();
+                    fixes.forEach(x => {
+                        if (!changes.has(x.worker.empId)) changes.set(x.worker.empId, { code: x.worker.empId, fields: {} });
+                        changes.get(x.worker.empId).fields[x.field.key] = { old: x.old, new: x.pick };
+                    });
+                    await dbCall('documents_fields_save', { p_data: { source: 'تصحيح التواريخ المعكوسة', changes: [...changes.values()] } });
+                } else if (fixes.length) {
+                    fixes.forEach(x => {
+                        const worker = workers.find(w => w.id === x.worker.id);
+                        if (worker?.[x.field.key] !== x.old) throw new Error('تغيّرت البيانات أثناء المراجعة. أغلق النافذة ثم افتحها من جديد.');
+                        x.worker = worker;
+                    });
+                    fixes.forEach(x => { x.worker[x.field.key] = x.pick; });
+                    saveState();
+                    renderApp();
+                }
+                markDatesChecked(picked.map(x => [x.worker, x.field, x.pick]));
+                hideDateCheck();
+                showToast(fixes.length ? `تم تصحيح التواريخ. العدد: ${fixes.length}.${dbExtra ? ' يمكن التراجع عن ذلك من نافذة «قاعدة نظام الفرق».' : ''}` : 'حُفظت المراجعة، ولم يتغيّر أي تاريخ.', 8000);
+                if (fixes.length && dbExtra) await refreshFromDb(false, true);
+            } catch (err) {
+                renderDateCheck();
+                if (err.kind === 'network') setDateCheckError(`${err.message} قد يكون الحفظ تم أو لم يتم. أغلق النافذة وحدّث الصفحة لترى التواريخ المسجّلة الآن.`);
+                else if (err.kind === 'session') { hideDateCheck(); openTeamsDbModal(`${err.message} لم يُحفظ التصحيح، فأعد المراجعة بعد الدخول.`); }
+                else setDateCheckError(err.message);
+            }
         }
 
         // ==========================================
