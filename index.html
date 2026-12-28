@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.5)</title>
+    <title>متابعة وثائق العمالة (v3.6)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <script>
@@ -62,7 +62,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.5</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.6</span>
                     </div>
                     <p class="text-xs text-navy-100">عقد أجير (20 ر.س، بحد أقصى 180 يوماً) • الإقامة (90 يوماً هجرياً) • بطاقة سكيكو (57.5 ر.س) • عامل مشارك</p>
                 </div>
@@ -978,10 +978,16 @@ function formatSheetDate(val) {
                     <div id="teamsDbTestList" class="space-y-3"></div>
                 </div>
 
+                <div id="customFieldsBox" class="hidden bg-navy-50/70 border border-navy-200 rounded-xl p-4 space-y-2.5">
+                    <h3 class="text-sm font-extrabold text-navy-950">معلومات أُضيفت من ملفات Excel</h3>
+                    <p class="text-xs text-slate-600">إن كانت لإحداها خانة موجودة في القاعدة، فاختر الخانة لنقل القيم إليها. تراجع القيم أولًا، ولا يُنقل شيء إلا بعد تأكيدك.</p>
+                    <div id="customFieldsList" class="space-y-2"></div>
+                </div>
+
                 <div id="smartUndoBox" class="hidden bg-navy-50/70 border border-navy-200 rounded-xl p-4 space-y-2.5">
-                    <h3 class="text-sm font-extrabold text-navy-950">آخر استيراد ذكي من Excel</h3>
+                    <h3 class="text-sm font-extrabold text-navy-950">آخر استيراد ذكي أو نقل</h3>
                     <p id="smartUndoInfo" class="text-xs text-slate-600"></p>
-                    <button type="button" id="smartUndoBtn" onclick="undoSmartImport()" class="px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 disabled:opacity-60 text-xs sm:text-sm font-bold cursor-pointer">التراجع عن هذا الاستيراد</button>
+                    <button type="button" id="smartUndoBtn" onclick="undoSmartImport()" class="px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 disabled:opacity-60 text-xs sm:text-sm font-bold cursor-pointer">التراجع عنه</button>
                 </div>
 
                 <div id="teamsDbActions" class="hidden pt-3 border-t border-slate-200 flex flex-wrap items-center gap-2">
@@ -1551,7 +1557,7 @@ function formatSheetDate(val) {
                 setDbSession(null);
                 throw new DbError('انتهت الجلسة. سجّل الدخول من جديد.', 'session');
             }
-            if (problem.code === 'PGRST202') throw new DbError(`لم يُشغَّل ملف ${name.startsWith('documents_fields') ? 'documents_fields_v1.0.sql' : 'documents_v1.2.sql'} على القاعدة بعد.`, 'rejected');
+            if (problem.code === 'PGRST202') throw new DbError(`لم يُشغَّل ملف ${name.startsWith('documents_fields') ? 'documents_fields_v1.1.sql' : 'documents_v1.2.sql'} على القاعدة بعد.`, 'rejected');
             if (/[\u0600-\u06ff]/.test(problem.message || '')) throw new DbError(problem.message, 'rejected');
             // خطأ مؤقت في الخادم: يبقى التعديل في الصفحة وتُعاد المحاولة
             // نص الخطأ يحدد السبب. وأخطاء الفئة 22 قد تحمل قيمة من بيانات العمال، فيُعرض رمزها وحده
@@ -1713,6 +1719,7 @@ function formatSheetDate(val) {
             show('teamsDbActions', signedIn);
             const last = signedIn && dbMode && dbExtra?.lastImport;
             show('smartUndoBox', !!last);
+            renderCustomFields(signedIn && dbMode);
             if (last) el('smartUndoInfo').textContent = `الملف: ${last.source}، التاريخ: ${last.at.slice(0, 10)}، عدد من تغيّرت بياناتهم: ${last.workers}`;
             show('teamsDbStartBtn', !dbMode);
             show('teamsDbLeaveBtn', dbMode);
@@ -3421,9 +3428,10 @@ function formatSheetDate(val) {
             el('wExtraFields').innerHTML = dbExtra.fields.map(f => {
                 const value = values[f.key] || '';
                 const attrs = `data-extra="${f.key}" data-old="${escapeHTML(value)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:border-navy-600 focus:outline-none"`;
-                const input = f.kind === 'yesno'
-                    ? `<select ${attrs}>${['', 'نعم', 'لا'].map(o => `<option value="${o}" ${o === value ? 'selected' : ''}>${o || 'غير محدد'}</option>`).join('')}</select>`
-                    : `<input type="${f.kind === 'date' ? 'date' : 'text'}" ${f.kind === 'number' ? 'inputmode="decimal"' : ''} maxlength="500" value="${escapeHTML(value)}" ${attrs} />`;
+                const choices = f.kind === 'yesno' ? ['نعم', 'لا'] : f.kind === 'choice' ? f.options : null;
+                const input = choices
+                    ? `<select ${attrs}>${['', ...choices].map(o => escapeHTML(o)).map(o => `<option value="${o}" ${o === escapeHTML(value) ? 'selected' : ''}>${o || 'غير محدد'}</option>`).join('')}</select>`
+                    : `<input type="${f.kind === 'date' ? 'date' : 'text'}" ${['number', 'integer'].includes(f.kind) ? 'inputmode="decimal"' : ''} maxlength="500" value="${escapeHTML(value)}" ${attrs} />`;
                 return `<label class="block text-xs font-bold text-slate-700">${escapeHTML(f.label)}${f.managerOnly ? ' <span class="font-normal text-slate-500">(للمدير فقط)</span>' : ''}${input}</label>`;
             }).join('');
             const filled = Object.keys(values).length;
@@ -3502,6 +3510,7 @@ function formatSheetDate(val) {
         let smartIqamaCol = -1;
         let smartColumns = [];
         let smartReview = null;
+        let smartMove = ''; // مفتاح المعلومة التي تُنقل قيمها إلى خانة أصلية، وفارغ عند الاستيراد من ملف
 
         const westernDigits = text => String(text ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
         const cleanText = text => String(text ?? '').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').replace(/[\s\u00A0]+/g, ' ').trim();
@@ -3517,7 +3526,19 @@ function formatSheetDate(val) {
         const isIqama = value => /^[12]\d{9}$/.test(cleanIqama(value));
 
         function smartFields() {
-            return dbExtra ? [...CORE_FIELDS, ...dbExtra.fields] : CORE_FIELDS;
+            return dbExtra ? [...CORE_FIELDS, ...dbExtra.fields.filter(f => f.key !== smartMove)] : CORE_FIELDS;
+        }
+
+        // كلمات الاسم دون أل ولا الكلمات العامة، حتى يتطابق «رقم الآيبان» مع «آيبان» و«bank_iban» مع «Bank IBAN»
+        const nameWords = text => [...new Set(textKey(text).split(' ').map(w => w.replace(/^ال(?=..)/, '')).filter(w => w && !['رقم', 'تاريخ', 'هل', 'هو', 'لديه', 'no', 'number', 'date'].includes(w)))].sort().join(' ');
+
+        // خانة في القاعدة يطابق اسمها العربي أو اسم عمودها عنوانَ العمود في الملف
+        function findFieldByName(text) {
+            const key = textKey(text);
+            const words = nameWords(text);
+            const list = [...(dbExtra?.fields || []).filter(f => f.key !== smartMove), ...CORE_FIELDS];
+            const names = f => [f.label, f.custom ? '' : f.col].filter(Boolean);
+            return list.find(f => names(f).some(n => textKey(n) === key)) || (words && list.find(f => names(f).some(n => nameWords(n) === words)));
         }
 
         function guessSmartField(header, samples) {
@@ -3526,11 +3547,17 @@ function formatSheetDate(val) {
             const ends = has(/انتهاء|نهايه|ينتهي|تنتهي|صلاحيه|expir|\bend\b|valid/);
             const starts = has(/بدايه|\bstart/);
             const other = has(/اصدار|صوره|مكان|جهه|issue|photo|place/);
-            const custom = dbExtra?.fields.find(f => f.custom && textKey(f.label) === h);
-            if (custom) return custom.key;
+            const named = findFieldByName(header);
+            if (named && named.key !== 'name') return named.key;
             if (has(/اول مره|first (time|issue)/)) return 'firstIssue';
             if (has(/جواز|passport/)) return ends ? 'passportEnd' : other || starts ? '' : 'passportNo';
-            if (has(/مهن|profession|occupation|المسمي|(^| )(ال)?وظيفه|job/)) return 'iqamaProfession';
+            if (has(/المسمي|(^| )(ال)?وظيفه|job|position/)) return 'job';
+            if (has(/تاهيل مهني|التاهيل/)) return 'qualification';
+            if (has(/مهن|profession|occupation/)) return 'iqamaProfession';
+            if (has(/مديوني|debt|loan/)) return has(/سبب|reason/) ? 'debtReason' : 'debtAmount';
+            if (has(/تقييم|rating|evaluation/)) return 'rating';
+            if (has(/كهرباء|electric/) && has(/خبره|عمل|سابق|experience/)) return 'electrical';
+            if (has(/حرف( |$)|حرفه|craft/) && !has(/تسلسل/)) return has(/اخري|other/) ? 'craftOther' : has(/حرفه|craft/) || samples.some(s => cellText(s).length > 3) ? 'crafts' : 'serialLetter';
             if (has(/اقام|iqama|هويه/)) return ends ? 'iqamaEnd' : '';
             if (has(/فصيل|blood|(^| )(ال)?دم( |$)/)) return 'bloodType';
             if (has(/جنسي|nationality|citizenship/)) return 'nationality';
@@ -3541,7 +3568,7 @@ function formatSheetDate(val) {
             if (has(/جوال|موبايل|هاتف|تلفون|mobile|phone/)) return 'phone';
             if (has(/بريد|ايميل|e ?mail/)) return 'email';
             if (has(/سكن|housing|accommodation/)) return 'housing';
-            if (has(/^(ال)?راتب$|^(basic )?salary$/)) return 'salary';
+            if (has(/^(ال)?راتب( (ال)?اساسي| (ال)?شهري)?$|^(basic |monthly )?salary$/)) return 'salary';
             if (has(/حذاء|shoe/)) return 'shoeSize';
             if (has(/(^| )(ال)?زي( |$)|uniform/)) return 'uniformSize';
             if (has(/رخصه|licen[cs]e/)) return ends || other || has(/رقم|number|no/) ? '' : 'hasLicense';
@@ -3655,9 +3682,15 @@ function formatSheetDate(val) {
                 case 'letter': return accept(/^[A-Za-z\u0621-\u064A]{1,3}$/.test(text) && text.toUpperCase(), 'حرف تسلسل غير صحيح');
                 case 'url': return accept(/^https?:\/\/\S+$/i.test(text) && text, 'رابط غير صحيح');
                 case 'code': return accept(text.length <= 30 && westernDigits(text).replace(/\s/g, ''), 'رقم وظيفي غير صحيح');
+                case 'choice': {
+                    const option = field.options.find(o => textKey(o) === textKey(text));
+                    return accept(option, `القيمة ليست من المقبول: ${field.options.join('، ')}`);
+                }
+                case 'list': return accept(text.split(/[,،;/|]/).map(t => t.trim()).filter(Boolean).join('، '), 'قيمة غير صحيحة');
+                case 'integer':
                 case 'number': {
                     const n = westernDigits(text).replace(/[,٬\s]|ريال|SAR|SR/gi, '').replace('٫', '.');
-                    return accept(/^\d{1,9}(\.\d{1,2})?$/.test(n) && String(+n), 'رقم غير صحيح');
+                    return accept((field.kind === 'integer' ? /^\d{1,9}$/ : /^\d{1,9}(\.\d{1,2})?$/).test(n) && String(+n), 'رقم غير صحيح');
                 }
             }
             return text.length > 500 ? { error: 'النص أطول من 500 حرف' } : { value: text };
@@ -3680,7 +3713,7 @@ function formatSheetDate(val) {
             if (field.kind === 'date') return a === b;
             const norm = v => { const c = convertSmartValue(field, v); return textKey(c.value ?? v).replace(/ /g, ''); };
             // في الاختيارات تقارن القيمة نفسها، وعلامة فصيلة الدم جزء منها
-            return ['blood', 'status', 'role', 'yesno', 'url', 'number'].includes(field.kind) ? a === b || (field.kind === 'number' && +a === +b) : norm(a) === norm(b);
+            return ['blood', 'status', 'role', 'yesno', 'url', 'number', 'integer', 'choice'].includes(field.kind) ? a === b || (['number', 'integer'].includes(field.kind) && +a === +b) : norm(a) === norm(b);
         }
 
         // ===== قراءة الملف =====
@@ -3711,6 +3744,7 @@ function formatSheetDate(val) {
                 if (!dbSession) return openTeamsDbModal(dbExtraProblem);
             }
             smartFileName = file.name;
+            smartMove = '';
             const names = smartWorkbook.SheetNames;
             const grids = names.map(readSmartSheet);
             const iqamas = grids.map(g => g.reduce((n, r) => n + r.cells.filter(isIqama).length, 0));
@@ -3719,6 +3753,46 @@ function formatSheetDate(val) {
             el('sheetSelectorBox').classList.toggle('hidden', names.length < 2);
             if (!openSmartSheet(grids[best])) return showToast('الملف فارغ، أو فيه صف واحد فقط.', 6000);
             el('smartMapperModal').classList.remove('hidden');
+        }
+
+        // نقل قيم معلومة أضيفت من قبل إلى خانة موجودة في القاعدة، بخطوات المراجعة نفسها
+        async function moveCustomField(key) {
+            const target = el(`moveTo_${key}`).value;
+            if (!target) return showDbMessage('اختر الخانة التي تُنقل إليها القيم أولًا.');
+            if (hasUnsavedDbChanges()) return showDbMessage('هناك تعديل لم يُحفظ بعد. انتظر حفظه أولًا.');
+            const field = dbExtra.fields.find(f => f.key === key);
+            smartMove = key;
+            smartFileName = `نقل «${field.label}»`;
+            el('sheetSelectorBox').classList.add('hidden');
+            const holders = workers.filter(w => w.iqama && dbExtra.values[w.empId]?.[key]);
+            smartGrid = [{ number: 1, cells: ['رقم الإقامة', field.label] }, ...holders.map((w, i) => ({ number: i + 2, cells: [w.iqama, dbExtra.values[w.empId][key]] }))];
+            smartHeaderIndex = 0;
+            analyzeSmartColumns();
+            smartIqamaCol = 0;
+            const col = smartColumns.find(c => c.index === 1);
+            if (!col) return showDbMessage('لا توجد قيم في هذه المعلومة لعمال لهم رقم إقامة.');
+            Object.assign(col, { field: target, use: true });
+            renderSmartColumns();
+            closeTeamsDbModal();
+            el('smartMapperModal').classList.remove('hidden');
+            reviewSmartImport();
+        }
+
+        function renderCustomFields(show) {
+            const custom = show && dbExtra?.fields[0].col ? dbExtra.fields.filter(f => f.custom) : []; // النقل يتطلب documents_fields_v1.1.sql
+            el('customFieldsBox').classList.toggle('hidden', !custom.length);
+            el('customFieldsList').innerHTML = custom.map(f => {
+                const count = workers.filter(w => dbExtra.values[w.empId]?.[f.key]).length;
+                smartMove = f.key;
+                const guess = guessSmartField(f.label, workers.map(w => dbExtra.values[w.empId]?.[f.key]).filter(Boolean).slice(0, 20));
+                smartMove = '';
+                const option = t => `<option value="${t.key}" ${t.key === guess ? 'selected' : ''}>${escapeHTML(t.label)}</option>`;
+                return `<div class="flex flex-wrap items-center gap-2 text-xs">
+                    <span class="font-extrabold text-slate-800 min-w-[140px]">${escapeHTML(f.label)} (${countText(count, 'worker')})</span>
+                    <select id="moveTo_${f.key}" aria-label="الخانة التي تُنقل إليها ${escapeHTML(f.label)}" class="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold">
+                        <option value="">— تبقى كما هي —</option>${[...dbExtra.fields.filter(t => !t.custom), ...CORE_FIELDS.filter(t => t.key !== 'empId')].map(option).join('')}</select>
+                    <button type="button" onclick="moveCustomField('${f.key}')" class="px-3 py-1.5 rounded-lg bg-navy-600 hover:bg-navy-700 text-white font-bold cursor-pointer">مراجعة النقل</button></div>`;
+            }).join('');
         }
 
         function readSmartSheet(name) {
@@ -3801,13 +3875,22 @@ function formatSheetDate(val) {
             smartColumns.forEach(col => {
                 let key = guessSmartField(col.header, col.cells.slice(0, 20));
                 if (key === 'nameEn' && !dbExtra) key = 'name';
-                // معلومة يراها المدير وحده: لا تُقترح على غيره معلومةً جديدة يراها الجميع
-                col.locked = !!dbExtra && !dbExtra.isManager && (['phone', 'email', 'housing', 'salary'].includes(key) || PRIVATE_HEADER.test(textKey(col.header)));
+                // معلومة يراها المدير وحده: لا يضيفها غيره معلومةً جديدة يراها الجميع
+                col.locked = !!dbExtra && !dbExtra.isManager && (['job', 'isSupervisor', 'phone', 'email', 'housing', 'salary', 'debtAmount', 'debtReason', 'rating', 'teamNotes'].includes(key) || PRIVATE_HEADER.test(textKey(col.header)));
                 const field = available.get(key);
                 // العنوان وحده لا يكفي: يجب أن تكون في العمود قيمة مقبولة لهذه المعلومة
                 const fits = field && !used.has(key) && col.index !== smartIqamaCol && col.cells.some(c => 'value' in convertSmartValue(field, c, col.order));
                 if (fits) used.add(key);
-                col.field = fits ? key : dbExtra && !col.locked ? 'new' : '';
+                // المعلومة الجديدة تكون باختيار المستخدم وحده، حتى لا تتكرر خانة موجودة في القاعدة
+                col.field = fits ? key : '';
+                // اسم قريب من خانة موجودة: تُقترح دون تحديدها، والقرار للمستخدم
+                const words = nameWords(col.header).split(' ').filter(w => w.length > 2);
+                const near = fits || col.locked || !dbExtra || !words.length ? null : dbExtra.fields.find(f => f.key !== smartMove && !used.has(f.key)
+                    && [f.label, f.custom ? '' : f.col].filter(Boolean).some(n => { const own = nameWords(n).split(' '); return words.every(w => own.includes(w)) || own.every(w => words.includes(w)); })
+                    && col.cells.some(c => 'value' in convertSmartValue(f, c, col.order)));
+                if (near) col.field = near.key;
+                col.near = !!near;
+                col.taken = !fits && field && used.has(key) ? field.label : '';
                 col.label = col.header.replace(/_/g, ' ').slice(0, 60);
                 // الاسم والرقم الوظيفي للتعرف على العامل، والراتب شأن المحاسب، فلا تُختار تلقائيًا
                 col.use = !!fits && !['name', 'empId', 'salary'].includes(key);
@@ -3842,7 +3925,8 @@ function formatSheetDate(val) {
             el('smartMatchInfo').textContent = smartIqamaCol < 0 ? 'لم يُعثر على عمود فيه أرقام إقامة. اختره من القائمة أعلاه.'
                 : `عمال الملف الموجودون في البرنامج: ${matched} من ${inFile.size}`;
             const notice = !dbMode ? 'يعمل البرنامج الآن على بيانات هذا المتصفح، وفيه المعلومات الأساسية فقط. لإضافة الجنسية ورقم الجواز والمؤهل وغيرها، افتح «قاعدة نظام الفرق» وابدأ العمل على القاعدة.'
-                : !dbExtra ? `المتاح الآن المعلومات الأساسية فقط، دون الجنسية ورقم الجواز وغيرها. ${dbExtraProblem}` : '';
+                : !dbExtra ? `المتاح الآن المعلومات الأساسية فقط، دون الجنسية ورقم الجواز وغيرها. ${dbExtraProblem}`
+                : !dbExtra.fields[0].col ? 'تظهر الآن بعض خانات القاعدة فقط. لتظهر كلها، شغّل ملف documents_fields_v1.1.sql على القاعدة.' : '';
             el('smartNotice').textContent = notice;
             el('smartNotice').classList.toggle('hidden', !notice);
 
@@ -3855,12 +3939,15 @@ function formatSheetDate(val) {
                 if (col.index === smartIqamaCol) return '';
                 const field = smartFields().find(f => f.key === col.field);
                 const option = f => `<option value="${f.key}" ${f.key === col.field ? 'selected' : ''}>${escapeHTML(f.label)}</option>`;
-                const custom = dbExtra ? dbExtra.fields.filter(f => f.custom) : [];
+                const custom = dbExtra ? dbExtra.fields.filter(f => f.custom && f.key !== smartMove) : [];
                 const select = `<select onchange="setSmartColumn(${i}, 'field', this.value)" aria-label="المعلومة المقابلة للعمود ${escapeHTML(col.header)}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold">
-                    ${!dbExtra ? '<option value="">— غير متاحة —</option>' : col.locked ? `<option value="" ${col.field ? '' : 'selected'}>— يستوردها المدير فقط —</option>` : `<option value="new" ${col.field === 'new' ? 'selected' : ''}>معلومة جديدة</option>`}
-                    ${dbExtra ? `<optgroup label="البيانات الإضافية">${dbExtra.fields.filter(f => !f.custom).map(option).join('')}</optgroup>` : ''}
+                    <option value="" ${col.field ? '' : 'selected'}>${!dbExtra ? '— غير متاحة —' : col.locked ? '— يستوردها المدير فقط —' : '— لم يُطابق، اختر الخانة —'}</option>
+                    ${dbExtra ? `<optgroup label="خانات العمال في القاعدة">${dbExtra.fields.filter(f => !f.custom).map(option).join('')}</optgroup>` : ''}
                     ${custom.length ? `<optgroup label="معلومات أضفتها من قبل">${custom.map(option).join('')}</optgroup>` : ''}
-                    <optgroup label="المعلومات الأساسية">${CORE_FIELDS.map(option).join('')}</optgroup></select>`;
+                    <optgroup label="المعلومات الأساسية">${CORE_FIELDS.map(option).join('')}</optgroup>
+                    ${dbExtra && !col.locked && !smartMove ? `<option value="new" ${col.field === 'new' ? 'selected' : ''}>لا توجد خانة مناسبة: إضافة معلومة جديدة</option>` : ''}</select>
+                    ${col.near && !col.use ? '<p class="mt-1 text-amber-900">اقتراح لتشابه الاسم. حدّده إن كان صحيحًا.</p>' : ''}
+                    ${col.taken && !col.field ? `<p class="mt-1 text-slate-600">يشبه «${escapeHTML(col.taken)}»، وقد اختير لها عمود آخر.</p>` : ''}`;
                 const fresh = col.field === 'new' && col.use ? `
                     <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                         <input type="text" value="${escapeHTML(col.label)}" maxlength="60" onchange="setSmartColumn(${i}, 'label', this.value)" aria-label="اسم المعلومة الجديدة" class="flex-1 min-w-[130px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
@@ -3884,7 +3971,7 @@ function formatSheetDate(val) {
         function setSmartColumn(i, name, value) {
             const col = smartColumns[i];
             col[name] = value;
-            if (name === 'field') col.use = !!value;
+            if (name === 'field') Object.assign(col, { use: !!value, near: false });
             if (name !== 'label') renderSmartColumns();
         }
 
@@ -3900,7 +3987,8 @@ function formatSheetDate(val) {
             for (const { col, field } of chosen) {
                 if (!field.label) return setSmartError(`اكتب اسم المعلومة الجديدة للعمود «${col.header}».`);
                 const name = textKey(field.label);
-                if (field.isNew && smartFields().some(f => textKey(f.label) === name)) return setSmartError(`المعلومة «${field.label}» موجودة في القائمة. اخترها منها بدل إضافة معلومة جديدة.`);
+                const existing = field.isNew && (findFieldByName(field.label) || smartFields().find(f => f.key === guessSmartField(field.label, col.cells.slice(0, 20))));
+                if (existing) return setSmartError(`للعمود «${col.header}» خانة موجودة هي «${existing.label}». اخترها من القائمة، أو غيّر اسم المعلومة الجديدة إن كانت مختلفة عنها.`);
                 if (labels.has(name)) return setSmartError(`اخترت عمودين للمعلومة نفسها «${field.label}». أبقِ واحدًا منهما.`);
                 labels.add(name);
             }
@@ -3937,7 +4025,7 @@ function formatSheetDate(val) {
                 });
             });
 
-            const review = { fields: chosen.map(c => c.field), adds: [], conflicts: [], fresh: [], problems, same: 0 };
+            const review = { fields: chosen.map(c => c.field), adds: [], conflicts: [], fresh: [], problems, same: [] };
             const newCodes = new Set();
             people.forEach(person => {
                 const worker = byIqama.get(person.iqama);
@@ -3958,7 +4046,7 @@ function formatSheetDate(val) {
                 }
                 values.forEach(({ field, value, row }) => {
                     const old = currentSmartValue(worker, field);
-                    if (old && sameSmartValue(field, old, value)) return review.same++;
+                    if (old && sameSmartValue(field, old, value)) return review.same.push({ worker, field });
                     if (worker.sponsorship === 'كفالة خارجية' && ['ajeerEnd', 'secCoEnd', 'cardStatus', 'firstIssue'].includes(field.key)) {
                         return problems.push({ row, iqama: person.iqama, name: worker.name, label: field.label, value: showSmartValue(field, value), reason: 'كفالة العامل خارجية، فلا تلزمه هذه المعلومة' });
                     }
@@ -3985,16 +4073,16 @@ function formatSheetDate(val) {
             const groups = list => r.fields.map(field => ({ field, items: list.filter(x => x.field === field) })).filter(g => g.items.length);
             let html = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 ${stat(r.adds.length, 'معلومات ناقصة ستُضاف', 'text-brand-700')}${stat(r.conflicts.length, 'قيم تختلف عن المسجّل', 'text-amber-700')}
-                ${stat(r.same, 'قيم مطابقة للمسجّل', 'text-slate-700')}${stat(r.problems.length, 'ملاحظات على ما لن يُستورد', 'text-rose-700')}</div>`;
+                ${stat(r.same.length, 'قيم مطابقة للمسجّل', 'text-slate-700')}${stat(r.problems.length, 'ملاحظات على ما لن يُستورد', 'text-rose-700')}</div>`;
 
             if (r.conflicts.length) {
                 html += `<section class="space-y-2"><h3 class="text-sm font-extrabold text-amber-900">قيم تختلف عن المسجّل</h3>
-                    <p class="text-xs text-slate-600">تبقى القيمة المسجّلة كما هي، إلا ما تختار استبداله بقيمة الملف.</p>
+                    <p class="text-xs text-slate-600">تبقى القيمة المسجّلة كما هي، إلا ما تختار استبداله.${smartMove ? ' وما لا تستبدله يبقى في المعلومة القديمة.' : ''}</p>
                     ${groups(r.conflicts).map(g => {
                         const all = g.items.every(x => x.replace);
                         return `<div class="space-y-1.5"><label class="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer">
                             <input type="checkbox" ${all ? 'checked' : ''} onchange="setSmartReplace(${r.fields.indexOf(g.field)}, -1, this.checked)" class="w-4 h-4" /> ${escapeHTML(g.field.label)} (${g.items.length}): استبدال الكل</label>
-                            ${smartTable(['استبدال', 'العامل', 'رقم الإقامة', 'المسجّل الآن', 'في الملف'], g.items.map((x, i) => `<tr class="${x.replace ? 'bg-amber-50' : ''}">
+                            ${smartTable(['استبدال', 'العامل', 'رقم الإقامة', 'المسجّل الآن', smartMove ? 'في المعلومة القديمة' : 'في الملف'], g.items.map((x, i) => `<tr class="${x.replace ? 'bg-amber-50' : ''}">
                                 <td class="py-2 px-2.5"><input type="checkbox" ${x.replace ? 'checked' : ''} onchange="setSmartReplace(${r.fields.indexOf(g.field)}, ${i}, this.checked)" aria-label="استبدال ${escapeHTML(g.field.label)} للعامل ${escapeHTML(x.worker.name)}" class="w-4 h-4 cursor-pointer" /></td>
                                 ${td(x.worker.name, 'font-bold')}${td(x.worker.iqama)}${td(showSmartValue(x.field, x.old), x.replace ? 'line-through text-slate-500' : 'font-bold')}${td(showSmartValue(x.field, x.value), x.replace ? 'font-bold text-brand-700' : '')}</tr>`))}</div>`;
                     }).join('')}</section>`;
@@ -4014,11 +4102,17 @@ function formatSheetDate(val) {
             if (r.problems.length) {
                 html += `<section class="space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-extrabold text-rose-900">ما لن يُستورد، وسببه</h3>
                     <button type="button" onclick="downloadSmartProblems()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-bold cursor-pointer">تنزيل القائمة</button></div>
-                    ${smartTable(['الصف', 'العامل', 'رقم الإقامة', 'المعلومة', 'القيمة في الملف', 'السبب'], r.problems.map(p => `<tr>${td(p.row)}${td(p.name || '—', 'font-bold')}${td(p.iqama || '—')}${td(p.label || '—')}${td(p.value || '—')}${td(p.reason, 'text-rose-800')}</tr>`))}</section>`;
+                    ${smartTable(['الصف', 'العامل', 'رقم الإقامة', 'المعلومة', 'القيمة', 'السبب'], r.problems.map(p => `<tr>${td(p.row)}${td(p.name || '—', 'font-bold')}${td(p.iqama || '—')}${td(p.label || '—')}${td(p.value || '—')}${td(p.reason, 'text-rose-800')}</tr>`))}</section>`;
             }
             el('smartStepReview').innerHTML = html;
             const count = r.adds.length + r.conflicts.filter(x => x.replace).length;
             const added = r.fresh.filter(p => p.add).length;
+            if (smartMove) {
+                const moved = count + r.same.length;
+                el('smartSaveBtn').disabled = !moved;
+                el('smartSaveBtn').textContent = moved ? `نقل ${countText(moved, 'value', true)}` : 'لا يوجد ما يُنقل';
+                return;
+            }
             el('smartSaveBtn').disabled = !count && !added;
             el('smartSaveBtn').textContent = !count && !added ? 'لا يوجد ما يُحفظ'
                 : `حفظ${count ? ` ${countText(count, 'value', true)}` : ''}${added ? `${count ? '، و' : ' '}إضافة ${countText(added, 'worker', true)}` : ''}`;
@@ -4058,6 +4152,7 @@ function formatSheetDate(val) {
             smartWorkbook = null;
             smartGrid = [];
             smartColumns = [];
+            smartMove = '';
         }
 
         // ===== الحفظ =====
@@ -4091,6 +4186,9 @@ function formatSheetDate(val) {
                 changes.get(code).fields[field.key] = { old, new: value };
             };
             saved.forEach(x => put(x.worker.empId, x.field, x.old, x.value));
+            // عند النقل تُفرَّغ المعلومة القديمة ممن وصلت قيمته إلى الخانة الأصلية أو كانت مسجّلة فيها
+            const movedField = smartMove && dbExtra.fields.find(f => f.key === smartMove);
+            if (movedField) [...saved, ...r.same].forEach(x => put(x.worker.empId, movedField, currentSmartValue(x.worker, movedField), ''));
             r.fresh.filter(p => p.add).forEach(p => p.values.filter(v => !isCore(v.field)).forEach(v => put(p.code, v.field, '', v.value)));
             const list = [...changes.values()];
             const newFields = r.fields.filter(f => f.isNew && list.some(c => f.key in c.fields)).map(f => ({ ref: f.key, label: f.label, managerOnly: !!f.managerOnly }));
@@ -4100,9 +4198,9 @@ function formatSheetDate(val) {
             btn.textContent = 'جارٍ الحفظ...';
             setSmartError('');
             try {
-                await dbCall('documents_fields_save', { p_data: { source: smartFileName, newFields, add: newWorkers, changes: list } });
+                await dbCall('documents_fields_save', { p_data: { source: smartFileName, retire: smartMove, newFields, add: newWorkers, changes: list } });
                 closeSmartMapperModal();
-                showToast(`تم الاستيراد. ${summary}. يمكن التراجع عنه من نافذة «قاعدة نظام الفرق».`, 9000);
+                showToast(`${movedField ? `تم النقل. عدد العمال: ${list.length}` : `تم الاستيراد. ${summary}`}. يمكن التراجع عنه من نافذة «قاعدة نظام الفرق».`, 9000);
                 await refreshFromDb(false, true);
             } catch (err) {
                 renderSmartReview();
