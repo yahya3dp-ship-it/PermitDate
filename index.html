@@ -3,38 +3,18 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.9)</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
-    <script>
-        if (typeof tailwind !== 'undefined') {
-            tailwind.config = {
-                theme: {
-                    extend: {
-                        fontFamily: {
-                            sans: ['Cairo', 'Inter', 'sans-serif']
-                        },
-                        // ألوان الهوية: الكحلي #214165 والأخضر #4E8866 (و#3F7254 تحت النص الأبيض)
-                        colors: {
-                            navy: {
-                                50: '#eff3f8', 100: '#dfe7f0', 200: '#c2d0e0', 300: '#97aec8', 400: '#6485a9', 500: '#3d6089',
-                                600: '#214165', 700: '#1b3654', 800: '#1a3350', 900: '#142841', 950: '#0e1d30'
-                            },
-                            brand: {
-                                50: '#f0f6f2', 100: '#dceae1', 200: '#bcd6c7', 300: '#93bda4', 400: '#6ba385', 500: '#4e8866',
-                                600: '#3f7254', 700: '#335d44', 800: '#284a36', 900: '#1f3a2a', 950: '#15281d'
-                            }
-                        }
-                    }
-                }
-            };
-        }
-    </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <title>متابعة وثائق العمالة (v3.10)</title>
+    <!-- لا تُحمَّل مكتبة خارجية عند الفتح. قارئ Excel يُحمَّل عند اختيار ملف للاستيراد فقط (loadExcelReader) -->
+    <link rel="preconnect" href="https://wgiojybhlswfokksllqh.supabase.co" crossorigin />
+    <link rel="preload" href="assets/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
     <style>
+        /* الخط محفوظ في موقعنا: تظهر الصفحة فورًا بخط الجهاز، ثم يُطبَّق الخط عند وصوله */
+        @font-face { font-family: 'Cairo'; src: url('assets/cairo-arabic.woff2') format('woff2'); font-weight: 200 1000; font-display: swap;
+            unicode-range: U+20, U+A0, U+60C-60D, U+615, U+61B, U+61F, U+621-63A, U+640-656, U+658, U+660-671, U+679, U+67E, U+686, U+688, U+691, U+698, U+6A1, U+6A4, U+6A9, U+6AF, U+6BA, U+6BE, U+6C1-6C3, U+6CC, U+6D2-6D4, U+6F0-6F9, U+FB51, U+FB57-FB59, U+FB67-FB69, U+FB6B-FB6D, U+FB7B-FB7D, U+FB89, U+FB8B, U+FB8D, U+FB8F-FB91, U+FB93-FB95, U+FB9F, U+FBA7-FBA9, U+FBAB-FBAD, U+FBAF, U+FBB1-FBB9, U+FBBD-FBBE, U+FBE8-FBE9, U+FBFD-FBFF, U+FC43-FC44, U+FC64-FC65, U+FC67-FC6B, U+FC6D-FC71, U+FC73-FC77, U+FC79-FC7B, U+FC86-FC87, U+FC8A-FC8B, U+FC8D-FC8F, U+FC91-FC92, U+FC94, U+FC96, U+FCFB-FCFE, U+FD05-FD08, U+FD0D-FD10, U+FD17-FD1A, U+FD21-FD24, U+FD29-FD2C, U+FD3E-FD3F, U+FDF2, U+FE82, U+FE84, U+FE86, U+FE88, U+FE8A-FE8C, U+FE8E, U+FE90-FE92, U+FE94, U+FE96-FE98, U+FE9A-FE9C, U+FE9E-FEA0, U+FEA2-FEA4, U+FEA6-FEA8, U+FEAA, U+FEAC, U+FEAE, U+FEB0, U+FEB2-FEB4, U+FEB6-FEB8, U+FEBA-FEBC, U+FEBE-FEC0, U+FEC2-FEC4, U+FEC6-FEC8, U+FECA-FECC, U+FECE-FED0, U+FED2-FED4, U+FED6-FED8, U+FEDA-FEDC, U+FEDE-FEE0, U+FEE2-FEE4, U+FEE6-FEE8, U+FEEA-FEEC, U+FEEE, U+FEF0, U+FEF2-FEFC; }
+        @font-face { font-family: 'Cairo'; src: url('assets/cairo-latin-ext.woff2') format('woff2'); font-weight: 200 1000; font-display: swap;
+            unicode-range: U+20, U+A0, U+100-130, U+134-137, U+139-13E, U+141-148, U+14A-151, U+154-17E, U+192, U+1FA-1FF, U+218-21B, U+237, U+2BC, U+2C7, U+2DD, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020; }
+        @font-face { font-family: 'Cairo'; src: url('assets/cairo-latin.woff2') format('woff2'); font-weight: 200 1000; font-display: swap;
+            unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
         body { font-family: 'Cairo', sans-serif; }
         input { accent-color: #214165; }
         :focus-visible { outline: 3px solid #4e8866 !important; outline-offset: 1px; }
@@ -51,6 +31,8 @@
         /* خانة ناقصة في نافذة العامل عند فتحها من شاشة بيانات الموظفين */
         .needs-value { background: #fffbeb !important; border-color: #b45309 !important; }
     </style>
+    <!-- التنسيق والأيقونات: يُبنى من tools/build.mjs، ويُعاد بناؤه بعد كل تعديل في هذه الصفحة -->
+    <link rel="stylesheet" href="assets/app.css?v=4e3ed00d" />
 </head>
 <body class="bg-navy-50 text-slate-800 min-h-screen flex flex-col">
 
@@ -64,7 +46,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.9</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.10</span>
                     </div>
                     <p class="text-xs text-navy-100">عقد أجير (20 ر.س، بحد أقصى 180 يوماً) • الإقامة (90 يوماً هجرياً) • بطاقة سكيكو (57.5 ر.س) • عامل مشارك</p>
                 </div>
@@ -159,7 +141,7 @@
                 <label class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition" title="إضافة معلومات من ملف Excel أو CSV إلى سجلات العمال برقم الإقامة، مهما اختلفت أسماء الأعمدة">
                     <i class="fa-solid fa-wand-magic-sparkles"></i>
                     <span>الاستيراد الذكي من Excel</span>
-                    <input type="file" id="csvUploadInput" accept=".xlsx,.xlsm,.xls,.csv,.txt" onchange="handleSmartFileUpload(event)" class="hidden" />
+                    <input type="file" id="csvUploadInput" accept=".xlsx,.xlsm,.xls,.csv,.txt" onclick="loadExcelReader().catch(() => {})" onchange="handleSmartFileUpload(event)" class="hidden" />
                 </label>
 
                 <button type="button" onclick="openDateCheck()" class="px-3 py-2 rounded-xl bg-white hover:bg-navy-50 text-navy-600 border border-navy-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer" title="مراجعة التواريخ التي قد يكون اليوم والشهر فيها معكوسين">
@@ -2513,32 +2495,19 @@ function formatSheetDate(val) {
         }
 
         function getSortedWorkersList(list) {
-            const copy = [...list];
+            // تُحسب المدة مرة واحدة لكل عامل، لا عند كل مقارنة
             const nullHigh = 999999;
-            copy.sort((a, b) => {
-                if (activeSort === 'iqama_asc') {
-                    const da = getDaysRemaining(a.iqamaEnd);
-                    const db = getDaysRemaining(b.iqamaEnd);
-                    return (da === null ? nullHigh : da) - (db === null ? nullHigh : db);
-                }
-                if (activeSort === 'iqama_desc') {
-                    const da = getDaysRemaining(a.iqamaEnd);
-                    const db = getDaysRemaining(b.iqamaEnd);
-                    return (db === null ? -nullHigh : db) - (da === null ? -nullHigh : da);
-                }
-                if (activeSort === 'card_asc') {
-                    const da = a.sponsorship === 'كفالة خارجية' ? nullHigh : getDaysRemaining(a.secCoEnd);
-                    const db = b.sponsorship === 'كفالة خارجية' ? nullHigh : getDaysRemaining(b.secCoEnd);
-                    return (da === null ? nullHigh : da) - (db === null ? nullHigh : db);
-                }
-                if (activeSort === 'ajeer_asc') {
-                    const da = a.sponsorship === 'كفالة خارجية' ? nullHigh : getDaysRemaining(a.ajeerEnd);
-                    const db = b.sponsorship === 'كفالة خارجية' ? nullHigh : getDaysRemaining(b.ajeerEnd);
-                    return (da === null ? nullHigh : da) - (db === null ? nullHigh : db);
-                }
-                return 0;
-            });
-            return copy;
+            const days = (w, field) => (field !== 'iqamaEnd' && w.sponsorship === 'كفالة خارجية' ? null : getDaysRemaining(w[field])) ?? nullHigh;
+            const sorts = {
+                iqama_asc: w => days(w, 'iqamaEnd'),
+                iqama_desc: w => { const d = getDaysRemaining(w.iqamaEnd); return d === null ? nullHigh : -d; },
+                card_asc: w => days(w, 'secCoEnd'),
+                ajeer_asc: w => days(w, 'ajeerEnd')
+            };
+            const key = sorts[activeSort];
+            if (!key) return [...list];
+            const keys = new Map(list.map(w => [w, key(w)]));
+            return [...list].sort((a, b) => keys.get(a) - keys.get(b));
         }
 
         function getDriveLinkForWorker(worker, combinedSerial) {
@@ -2587,6 +2556,27 @@ function formatSheetDate(val) {
             const sharedCountEl = document.getElementById('tabCountShared');
             if (mainCountEl) mainCountEl.textContent = workers.length;
             if (sharedCountEl) sharedCountEl.textContent = sharedWorkers.length;
+        }
+
+        // يعرض أسطر الجدول، ويُبقي السطر الذي لم يتغيّر في مكانه بدل بناء الجدول كله من جديد
+        function putRows(tbody, htmls) {
+            const old = tbody.shownRows || new Map(), next = new Map();
+            // قائمة اختيار غيّرها المستخدم ولم يُعتمد اختياره: يُبنى سطرها من جديد لتعود إلى قيمتها
+            const untouched = row => [...row.querySelectorAll('select')].every(s => s.selectedIndex === Math.max(0, [...s.options].findIndex(o => o.defaultSelected)));
+            const rows = htmls.map(html => {
+                let row = next.has(html) ? null : old.get(html);
+                if (!row || !untouched(row)) {
+                    const template = document.createElement('template');
+                    template.innerHTML = html;
+                    row = template.content.firstElementChild;
+                }
+                next.set(html, row);
+                return row;
+            });
+            tbody.shownRows = next;
+            const keep = new Set(rows);
+            [...tbody.childNodes].forEach(node => { if (!keep.has(node)) node.remove(); });
+            rows.forEach((row, i) => { if (tbody.children[i] !== row) tbody.insertBefore(row, tbody.children[i] || null); });
         }
 
         function renderApp() {
@@ -2701,7 +2691,7 @@ function formatSheetDate(val) {
             }
             emptyState.classList.add('hidden');
 
-            tbody.innerHTML = filtered.map(({ worker: w, combinedSerial, evalInfo }) => {
+            putRows(tbody, filtered.map(({ worker: w, combinedSerial, evalInfo }) => {
                 const driveInfo = getDriveLinkForWorker(w, combinedSerial);
                 const roleLabel = w.role === 'admin'
                     ? `<span class="text-[11px] font-bold text-navy-700 bg-navy-50 border border-navy-200 px-2 py-0.5 rounded-md">إداري</span>`
@@ -2827,7 +2817,7 @@ function formatSheetDate(val) {
                         </td>
                     </tr>
                 `;
-            }).join('');
+            }));
         }
 
         function toggleFilter(filterName) {
@@ -3801,11 +3791,24 @@ function formatSheetDate(val) {
         }
 
         // ===== قراءة الملف =====
+        // قارئ Excel كبير، فيُحمَّل عند فتح نافذة اختيار الملف لا مع الصفحة
+        let excelReader = null;
+        function loadExcelReader() {
+            return excelReader ??= new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js';
+                script.onload = () => typeof XLSX === 'undefined' ? script.onerror() : resolve();
+                script.onerror = () => { excelReader = null; script.remove(); reject(new Error('xlsx')); };
+                document.head.append(script);
+            });
+        }
+
         async function handleSmartFileUpload(event) {
             const file = event.target.files[0];
             event.target.value = '';
             if (!file) return;
-            if (typeof XLSX === 'undefined') return showToast('تعذر تحميل قارئ Excel. تحقق من الإنترنت ثم حدّث الصفحة.', 6000);
+            try { await loadExcelReader(); }
+            catch (err) { return showToast('تعذر تحميل قارئ Excel. تحقق من الإنترنت ثم اختر الملف مرة أخرى.', 6000); }
             if (hasUnsavedDbChanges()) return showToast('هناك تعديل لم يُحفظ بعد. انتظر حفظه ثم اختر الملف مرة أخرى.', 6000);
             try {
                 const data = new Uint8Array(await file.arrayBuffer());
@@ -4770,7 +4773,7 @@ function formatSheetDate(val) {
 
             const columns = employeeColumns();
             el('empTableHead').innerHTML = `<tr class="bg-slate-100 border-b border-slate-200 text-slate-700 text-xs font-extrabold">${columns.map(c => `<th class="py-3 px-3 whitespace-nowrap">${c.label}</th>`).join('')}<th class="py-3 px-3">البيانات الناقصة</th><th class="col-actions py-3 px-2 text-center">الإجراء</th></tr>`;
-            el('empTableBody').innerHTML = list.map(e => `
+            putRows(el('empTableBody'), list.map(e => `
                 <tr class="hover:bg-slate-50 align-top">
                     ${columns.map(c => `<td class="py-3 px-3 ${c.wide ? 'min-w-[170px]' : 'whitespace-nowrap'}">${c.html(e)}</td>`).join('')}
                     <td class="py-3 px-3 min-w-[220px]">${e.missing.length
@@ -4779,7 +4782,7 @@ function formatSheetDate(val) {
                     <td class="col-actions py-3 px-2 text-center whitespace-nowrap">
                         <button type="button" onclick="openEmployee('${e.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${e.missing.length ? 'bg-brand-600 hover:bg-brand-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">${e.missing.length ? 'إكمال البيانات' : 'تعديل'}</button>
                     </td>
-                </tr>`).join('');
+                </tr>`));
             el('empEmptyState').classList.toggle('hidden', list.length > 0);
             el('empEmptyState').textContent = all.length ? 'لا يوجد موظفون مطابقون للبحث أو التصفية الحالية' : 'لا توجد بيانات موظفين لعرضها';
         }
