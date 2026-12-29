@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.12)</title>
+    <title>متابعة وثائق العمالة (v3.13)</title>
     <!-- لا تُحمَّل مكتبة خارجية عند الفتح. قارئ Excel يُحمَّل عند اختيار ملف للاستيراد فقط (loadExcelReader) -->
     <link rel="preconnect" href="https://wgiojybhlswfokksllqh.supabase.co" crossorigin />
     <link rel="preload" href="assets/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
@@ -46,7 +46,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.12</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.13</span>
                     </div>
                     <p class="text-xs text-navy-100">الإقامة وعقد أجير وبطاقة سكيكو والعمالة المشاركة</p>
                 </div>
@@ -1019,8 +1019,8 @@ function formatSheetDate(val) {
                         <div class="bg-white border border-navy-200 rounded-xl p-3 space-y-1.5">
                             <div class="flex items-baseline justify-between gap-2"><span class="text-xs font-extrabold text-slate-700">الإقامات</span><strong id="cost-iqama" class="text-base font-extrabold text-navy-800">—</strong></div>
                             <div id="costQty-iqama" class="text-[11px] font-bold text-slate-600">—</div>
-                            <label class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-600">سعر تجديد 90 يوماً (ر.س)
-                                <input type="number" id="priceIqama" min="0" step="any" inputmode="decimal" placeholder="اكتب السعر" onchange="updatePrice('iqama', this)" class="w-24 px-2 py-1 rounded-lg border border-slate-300 text-xs text-center focus:border-navy-600 focus:outline-none" />
+                            <label class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-600">سعر اليوم (ر.س)
+                                <input type="number" id="priceIqama" min="0" step="any" inputmode="decimal" placeholder="اكتب السعر" onchange="updatePrice('iqamaDay', this)" class="w-24 px-2 py-1 rounded-lg border border-slate-300 text-xs text-center focus:border-navy-600 focus:outline-none" />
                             </label>
                         </div>
                         <div class="bg-white border border-navy-200 rounded-xl p-3 space-y-1.5">
@@ -1143,8 +1143,9 @@ function formatSheetDate(val) {
         const SERIAL_START_KEY = 'sec_serial_start_v3';
         const DRIVE_MASTER_KEY = 'sec_drive_master_v3';
         const SHEETS_URL_KEY = 'sec_sheets_webapp_url_v1';
-        // الأسعار بالريال. سعر تجديد الإقامة (90 يوماً) يكتبه المستخدم، ولا يُفترض له سعر
-        const DEFAULT_PRICES = { card: 57.5, ajeerMonth: 20, iqama: null };
+        // الأسعار بالريال: البطاقة، وشهر أجير، ويوم الإقامة
+        const DEFAULT_PRICES = { card: 57.5, ajeerMonth: 20, iqamaDay: 28.75 };
+        const IQAMA_RENEWAL_DAYS = 90;
         const PRICES_KEY = 'sec_prices_v1';
         let prices = { ...DEFAULT_PRICES };
 
@@ -1158,7 +1159,7 @@ function formatSheetDate(val) {
         function updatePrice(key, input) {
             const value = input.value.trim() === '' ? NaN : Number(input.value);
             prices[key] = Number.isFinite(value) && value >= 0 ? value : DEFAULT_PRICES[key];
-            input.value = prices[key] ?? '';
+            input.value = prices[key];
             localStorage.setItem(PRICES_KEY, JSON.stringify(prices));
             renderApp();
             buildPeriodicReportData();
@@ -3542,9 +3543,9 @@ function formatSheetDate(val) {
             const result = { iqama: null, ajeer: null, card: null, iqamaEnd: '', ajeerEnd: '', renewals: 0, months: 0 };
             let iqamaEnd = normalizeDateValue(w.iqamaEnd);
             if (info.iqamaDays !== null && info.iqamaDays < threshold) {
-                do { iqamaEnd = addHijriDaysToGregorianDate(iqamaEnd, 90); result.renewals++; } while (iqamaEnd <= today);
+                do { iqamaEnd = addHijriDaysToGregorianDate(iqamaEnd, IQAMA_RENEWAL_DAYS); result.renewals++; } while (iqamaEnd <= today);
                 result.iqamaEnd = iqamaEnd;
-                result.iqama = prices.iqama === null ? 'unknown' : result.renewals * prices.iqama;
+                result.iqama = result.renewals * IQAMA_RENEWAL_DAYS * prices.iqamaDay;
             }
             if (ajeerNeedsRenewal(info, threshold)) {
                 const best = getAjeerSuggestions(today, iqamaEnd).options[0];
@@ -3592,12 +3593,11 @@ function formatSheetDate(val) {
                 return { key, label, unit, qty, price, workers: needed(key), missing, amount: allMissing ? 'unknown' : sum(key) };
             };
             const rows = [
-                row('iqama', 'تجديد الإقامات', 'تجديد لمدة 90 يوماً', renewals, prices.iqama),
+                row('iqama', 'تجديد الإقامات', 'يوم', renewals * IQAMA_RENEWAL_DAYS, prices.iqamaDay),
                 row('ajeer', 'عقود أجير', 'شهر', months, prices.ajeerMonth),
                 row('card', 'بطاقات سكيكو', 'بطاقة', needed('card'), prices.card)
             ];
             const notes = [];
-            if (rows[0].missing) notes.push('تجديد الإقامات (لم يُكتب سعره)');
             if (rows[1].missing) notes.push(`عقود لا يمكن حساب مدتها لأن نهاية الإقامة غير مسجّلة (العدد: ${rows[1].missing})`);
             return { rows, total: rows.reduce((t, x) => t + (typeof x.amount === 'number' ? x.amount : 0), 0), notes };
         }
@@ -3609,12 +3609,12 @@ function formatSheetDate(val) {
         function renderCostEstimate(costs) {
             costs.rows.forEach(row => {
                 el(`cost-${row.key}`).textContent = row.amount === 'unknown' ? 'غير محدد' : money(row.amount);
-                el(`costQty-${row.key}`).textContent = `عدد العمال: ${row.workers}${row.key === 'ajeer' ? ` • مجموع الأشهر: ${row.qty}` : row.key === 'iqama' ? ` • مرات التجديد: ${row.qty}` : ''}`;
+                el(`costQty-${row.key}`).textContent = `عدد العمال: ${row.workers}${row.key === 'ajeer' ? ` • مجموع الأشهر: ${row.qty}` : row.key === 'iqama' ? ` • مجموع الأيام: ${row.qty}` : ''}`;
             });
             el('costTotal').textContent = money(costs.total);
             el('costTotalLabel').textContent = totalLabel(costs);
-            [['priceIqama', 'iqama'], ['priceAjeer', 'ajeerMonth'], ['priceCard', 'card']].forEach(([id, key]) => {
-                if (document.activeElement !== el(id)) el(id).value = prices[key] ?? '';
+            [['priceIqama', 'iqamaDay'], ['priceAjeer', 'ajeerMonth'], ['priceCard', 'card']].forEach(([id, key]) => {
+                if (document.activeElement !== el(id)) el(id).value = prices[key];
             });
         }
 
@@ -3719,7 +3719,7 @@ function formatSheetDate(val) {
                 }),
                 [],
                 ['التكلفة التقديرية', 'عدد العمال', 'الكمية', 'الوحدة', 'سعر الوحدة (ر.س)', 'التكلفة (ر.س)'],
-                ...costs.rows.map(row => [row.label, row.workers, row.qty, row.unit, row.price ?? 'غير محدد', costText(row.amount)]),
+                ...costs.rows.map(row => [row.label, row.workers, row.qty, row.unit, row.price, costText(row.amount)]),
                 [totalLabel(costs), '', '', '', '', costText(costs.total)],
                 [],
                 ['التوفير المتوقع من التجديد قبل إصدار بطاقات سكيكو (ر.س)', totalExpectedSavings, `عدد البطاقات ${savedCardsCount} × ${prices.card}`]
