@@ -674,6 +674,8 @@ video {
   left: 50%;
 }.right-0 {
   right: 0px;
+}.right-3 {
+  right: 0.75rem;
 }.right-3\.5 {
   right: 0.875rem;
 }.top-0 {
@@ -1203,6 +1205,8 @@ video {
   padding-right: 2.5rem;
 }.pr-5 {
   padding-right: 1.25rem;
+}.pr-8 {
+  padding-right: 2rem;
 }.pt-1 {
   padding-top: 0.25rem;
 }.pt-3 {
@@ -1516,6 +1520,10 @@ video {
 
   .sm\:w-40 {
     width: 10rem;
+  }
+
+  .sm\:w-64 {
+    width: 16rem;
   }
 
   .sm\:w-80 {
