@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.13)</title>
+    <title>متابعة وثائق العمالة (v3.14)</title>
     <!-- لا تُحمَّل مكتبة خارجية عند الفتح. قارئ Excel يُحمَّل عند اختيار ملف للاستيراد فقط (loadExcelReader) -->
     <link rel="preconnect" href="https://wgiojybhlswfokksllqh.supabase.co" crossorigin />
     <link rel="preload" href="assets/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
@@ -32,7 +32,7 @@
         .needs-value { background: #fffbeb !important; border-color: #b45309 !important; }
     </style>
     <!-- التنسيق والأيقونات: يُبنى من tools/build.mjs، ويُعاد بناؤه بعد كل تعديل في هذه الصفحة -->
-    <link rel="stylesheet" href="assets/app.css?v=99fd8869" />
+    <link rel="stylesheet" href="assets/app.css?v=3f7794f2" />
 </head>
 <body class="bg-navy-50 text-slate-800 min-h-screen flex flex-col">
 
@@ -46,7 +46,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.13</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.14</span>
                     </div>
                     <p class="text-xs text-navy-100">الإقامة وعقد أجير وبطاقة سكيكو والعمالة المشاركة</p>
                 </div>
@@ -247,6 +247,11 @@
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2" id="filterBar">
+                <div class="relative w-full sm:w-64">
+                    <i class="fa-solid fa-magnifying-glass absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="search" id="sponsorshipSearch" list="sponsorshipList" oninput="renderApp()" autocomplete="off" aria-label="البحث بالكفالة" placeholder="ابحث بالكفالة..." class="w-full pr-8 pl-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:border-navy-600 focus:outline-none" />
+                    <datalist id="sponsorshipList"></datalist>
+                </div>
                 <button type="button" data-filter="card_delivered_status" onclick="toggleFilter('card_delivered_status')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🤝 سُلّمت البطاقة</button>
                 <button type="button" data-filter="card_alert" onclick="toggleFilter('card_alert')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">⚡ تنبيه البطاقة (≤ 21 يوماً)</button>
                 <button type="button" data-filter="iqama_alert" onclick="toggleFilter('iqama_alert')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🪪 تنبيه الإقامة (≤ 30 يوماً)</button>
@@ -967,6 +972,10 @@ function formatSheetDate(val) {
                             <option value="9999">كل من يحتاج إلى التجديد حالياً</option>
                         </select>
                         <input type="text" id="customReportTitleInput" oninput="buildPeriodicReportData()" value="تقرير تجديد الإقامات وعقود أجير" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 w-72 sm:w-80 focus:outline-none" title="عنوان التقرير القابل للتعديل" />
+                        <label id="reportFilteredBox" class="hidden flex items-center gap-1.5 text-xs font-extrabold text-navy-900 cursor-pointer">
+                            <input type="checkbox" id="reportFilteredOnly" onchange="buildPeriodicReportData()" class="w-4 h-4 rounded accent-navy-600 cursor-pointer" />
+                            <span id="reportFilteredLabel"></span>
+                        </label>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
@@ -1287,6 +1296,7 @@ function formatSheetDate(val) {
         let sheetsSyncTimer = null;
         let activeFilters = [];
         let shownWorkers = [];
+        let hasFilter = false;
         let activeSort = 'iqama_asc';
         let previousSponsorshipInModal = 'كفالة خارجية';
         let sharedWorkers = [];
@@ -2773,6 +2783,11 @@ function formatSheetDate(val) {
             updatePageTabCounters();
             if (activePageTab === 'employees') renderEmployeesPage();
             const search = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+            // كل كلمات البحث يجب أن ترد في الكفالة، دون فرق بين أ وا أو ة وه
+            const sponsorWords = textKey(el('sponsorshipSearch').value).split(' ').filter(Boolean);
+            const listed = [...new Set(workers.map(w => w.sponsorship).filter(Boolean))].map(s => `<option value="${escapeHTML(s)}"></option>`).join('');
+            if (el('sponsorshipList').innerHTML !== listed) el('sponsorshipList').innerHTML = listed;
+            hasFilter = !!(activeFilters.length || search || sponsorWords.length);
 
             let countTotal = workers.length;
             let countPull = 0;
@@ -2820,7 +2835,7 @@ function formatSheetDate(val) {
 
             document.querySelectorAll('.stat-btn').forEach(btn => {
                 const f = btn.dataset.filter;
-                const on = f === 'all' ? activeFilters.length === 0 : activeFilters.includes(f);
+                const on = f === 'all' ? activeFilters.length === 0 && !sponsorWords.length : activeFilters.includes(f);
                 btn.setAttribute('aria-pressed', on);
                 ['ring-2', 'ring-navy-600'].forEach(cls => btn.classList.toggle(cls, on));
             });
@@ -2838,11 +2853,12 @@ function formatSheetDate(val) {
             const summaryEl = document.getElementById('activeFiltersSummary');
             const clearBtn = document.getElementById('clearFiltersBtn');
             if (summaryEl && clearBtn) {
-                if (activeFilters.length === 0) {
+                const count = activeFilters.length + (sponsorWords.length ? 1 : 0);
+                if (count === 0) {
                     summaryEl.textContent = 'المعروض: الكل';
                     clearBtn.classList.add('hidden');
                 } else {
-                    summaryEl.textContent = `خيارات التصفية المحددة: ${activeFilters.length}`;
+                    summaryEl.textContent = `خيارات التصفية المحددة: ${count}`;
                     clearBtn.classList.remove('hidden');
                 }
             }
@@ -2872,6 +2888,11 @@ function formatSheetDate(val) {
                     if (!hay.includes(search)) return false;
                 }
 
+                if (sponsorWords.length) {
+                    const sponsor = textKey(w.sponsorship);
+                    if (!sponsorWords.every(word => sponsor.includes(word))) return false;
+                }
+
                 // استثناء الكفالة الخارجية يُطبّق مع أي خيارات تصفية أخرى محددة
                 if (activeFilters.includes('external') && evalInfo.isExternal) return false;
                 const others = activeFilters.filter(fk => fk !== 'external');
@@ -2881,7 +2902,7 @@ function formatSheetDate(val) {
 
             // تصدير المعروض وحده عند وجود تصفية أو بحث
             shownWorkers = filtered;
-            el('exportFilteredBtn').classList.toggle('hidden', !activeFilters.length && !search);
+            el('exportFilteredBtn').classList.toggle('hidden', !hasFilter);
             el('exportFilteredBtn').disabled = !filtered.length;
             el('exportFilteredLabel').textContent = `تصدير المختارين فقط (${filtered.length})`;
 
@@ -3037,6 +3058,7 @@ function formatSheetDate(val) {
         function toggleFilter(filterName) {
             if (filterName === 'all') {
                 activeFilters = [];
+                el('sponsorshipSearch').value = '';
             } else {
                 const idx = activeFilters.indexOf(filterName);
                 if (idx >= 0) {
@@ -3050,6 +3072,7 @@ function formatSheetDate(val) {
 
         function clearAllFilters() {
             activeFilters = [];
+            el('sponsorshipSearch').value = '';
             renderApp();
         }
 
@@ -3514,6 +3537,9 @@ function formatSheetDate(val) {
         let latestUnifiedReportText = '';
 
         function openPeriodicReportModal() {
+            el('reportFilteredBox').classList.toggle('hidden', !hasFilter);
+            el('reportFilteredOnly').checked = hasFilter;
+            el('reportFilteredLabel').textContent = `المختارون بالتصفية فقط (${shownWorkers.length})`;
             buildPeriodicReportData();
             document.getElementById('periodicReportModal').classList.remove('hidden');
         }
@@ -3624,7 +3650,8 @@ function formatSheetDate(val) {
                 ? 'أسبوعي (7 أيام)'
                 : (horizonDays === 15 ? 'نصف شهري (15 يوماً)' : (horizonDays === 30 ? 'شهري (30 يوماً)' : 'كل من يحتاج إلى التجديد'));
             const customTitle = (document.getElementById('customReportTitleInput')?.value || 'تقرير تجديد الإقامات وعقود أجير').trim();
-            const reportFullName = `${customTitle} — ${periodLabel}`;
+            const filteredOnly = hasFilter && el('reportFilteredOnly').checked;
+            const reportFullName = `${customTitle} — ${periodLabel}${filteredOnly ? ' — المختارون بالتصفية' : ''}`;
             const issueDate = formatDateToISO(new Date());
 
             if (document.getElementById('reportModalHeaderTitle')) {
@@ -3640,7 +3667,7 @@ function formatSheetDate(val) {
                 document.getElementById('reportPreviewDate').textContent = issueDate;
             }
 
-            const sortedWorkers = getSortedWorkersList(workers);
+            const sortedWorkers = filteredOnly ? shownWorkers.map(item => item.worker) : getSortedWorkersList(workers);
             const reportItems = [];
             let savedCardsCount = 0;
 
