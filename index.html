@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.14)</title>
+    <title>متابعة وثائق العمالة (v3.15)</title>
     <!-- لا تُحمَّل مكتبة خارجية عند الفتح. قارئ Excel يُحمَّل عند اختيار ملف للاستيراد فقط (loadExcelReader) -->
     <link rel="preconnect" href="https://wgiojybhlswfokksllqh.supabase.co" crossorigin />
     <link rel="preload" href="assets/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
@@ -32,7 +32,7 @@
         .needs-value { background: #fffbeb !important; border-color: #b45309 !important; }
     </style>
     <!-- التنسيق والأيقونات: يُبنى من tools/build.mjs، ويُعاد بناؤه بعد كل تعديل في هذه الصفحة -->
-    <link rel="stylesheet" href="assets/app.css?v=3f7794f2" />
+    <link rel="stylesheet" href="assets/app.css?v=029e6f4d" />
 </head>
 <body class="bg-navy-50 text-slate-800 min-h-screen flex flex-col">
 
@@ -46,7 +46,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.14</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.15</span>
                     </div>
                     <p class="text-xs text-navy-100">الإقامة وعقد أجير وبطاقة سكيكو والعمالة المشاركة</p>
                 </div>
@@ -893,6 +893,17 @@ function formatSheetDate(val) {
                     </label>
                 </div>
                 <p id="smartMatchInfo" role="status" class="text-sm font-extrabold text-navy-800"></p>
+                <div id="smartSponsorBox" class="rounded-xl border border-navy-200 bg-navy-50/70 p-3 space-y-2">
+                    <div class="flex flex-wrap items-end gap-2">
+                        <label class="flex-1 min-w-[220px] text-xs font-bold text-slate-700">كفالة العمال الموجودين في هذا الملف
+                            <select id="smartSponsorSelect" onchange="setSmartSponsor(this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"></select>
+                        </label>
+                        <label id="smartSponsorNewBox" class="hidden flex-1 min-w-[220px] text-xs font-bold text-slate-700">اسم الكفالة أو الشركة الجديدة
+                            <input type="text" id="smartSponsorNew" maxlength="80" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm" />
+                        </label>
+                    </div>
+                    <p class="text-xs text-slate-600">تُطبَّق على المسجّلين والجدد، وتراجعها لكل عامل قبل الحفظ.</p>
+                </div>
 
                 <div class="border border-slate-200 rounded-xl overflow-x-auto">
                     <table class="w-full min-w-[640px] text-right border-collapse text-xs">
@@ -4188,6 +4199,8 @@ function formatSheetDate(val) {
                 if (!dbSession) return openTeamsDbModal(dbExtraProblem);
             }
             smartFileName = file.name;
+            smartSponsor = ''; // لا تنتقل الكفالة من ملف إلى ملف
+            el('smartSponsorNew').value = '';
             smartMove = '';
             const names = smartWorkbook.SheetNames;
             const grids = names.map(readSmartSheet);
@@ -4362,6 +4375,7 @@ function formatSheetDate(val) {
 
         function renderSmartColumns() {
             showSmartStep('columns');
+            renderSmartSponsor();
             const known = new Set(workers.map(w => normalizeIqamaKey(w.iqama)).filter(Boolean));
             const rows = smartDataRows();
             const passportCol = smartPassportColumn();
@@ -4423,6 +4437,32 @@ function formatSheetDate(val) {
             if (name !== 'label') renderSmartColumns();
         }
 
+        // ===== كفالة عمال الملف =====
+        const EXTERNAL_SPONSOR = 'كفالة خارجية';
+        const SPONSOR_FIELD = CORE_FIELDS.find(f => f.key === 'sponsorship');
+        const FIRST_ISSUE_FIELD = CORE_FIELDS.find(f => f.key === 'firstIssue');
+        let smartSponsor = ''; // فارغ: دون تغيير، each: لكل عامل في المراجعة، new: كفالة جديدة، أو s: ثم اسم الكفالة
+
+        function renderSmartSponsor() {
+            el('smartSponsorBox').classList.toggle('hidden', !!smartMove);
+            el('smartSponsorSelect').innerHTML = [['', 'دون تغيير الكفالة'], ...sponsorships.map(s => [`s:${s}`, s]), ['new', 'كفالة أو شركة غير موجودة في القائمة...'], ['each', 'أحدّدها لكل عامل في شاشة المراجعة']]
+                .map(([value, label]) => `<option value="${escapeHTML(value)}" ${value === smartSponsor ? 'selected' : ''}>${escapeHTML(label)}</option>`).join('');
+            el('smartSponsorNewBox').classList.toggle('hidden', smartSponsor !== 'new');
+        }
+
+        function setSmartSponsor(value) {
+            smartSponsor = value;
+            renderSmartSponsor();
+            if (value === 'new') el('smartSponsorNew').focus();
+        }
+
+        // الكفالة المختارة للملف كله. والاسم الجديد المطابق لاسم موجود يُحفظ بالاسم الموجود
+        function chosenSmartSponsor() {
+            if (smartSponsor !== 'new') return smartSponsor.startsWith('s:') ? smartSponsor.slice(2) : '';
+            const name = convertSmartValue(SPONSOR_FIELD, el('smartSponsorNew').value).value;
+            return sponsorships.find(s => textKey(s) === textKey(name)) || name;
+        }
+
         // ===== الخطوة الثانية: المراجعة =====
         const IQAMA_FIELD = { key: 'iqama', label: 'رقم الإقامة', kind: 'id' };
         let smartState = null; // ما اختاره المستخدم في المراجعة، وتُبنى منه المراجعة من جديد بعد كل اختيار
@@ -4467,7 +4507,9 @@ function formatSheetDate(val) {
                 labels.add(name);
             }
             if (!chosen.length && smartMove) return setSmartError('اختر الخانة التي تُنقل إليها القيم.');
-            smartState = { chosen, passportCol, picks: new Map(), edits: new Map(), names: new Map(), codes: new Map(), replace: new Set(), skip: new Set(), show: new Set() };
+            const sponsor = smartMove ? '' : chosenSmartSponsor();
+            if (!smartMove && smartSponsor === 'new' && !sponsor) return setSmartError('اكتب اسم الكفالة أو الشركة الجديدة.');
+            smartState = { sponsor, sponsorShown: !smartMove && !!smartSponsor, sponsorOf: new Map(), noIssue: new Set(), chosen, passportCol, picks: new Map(), edits: new Map(), names: new Map(), codes: new Map(), replace: new Set(), skip: new Set(), show: new Set() };
             smartReview = buildSmartReview();
             if (!smartMove) markDatesChecked(smartReview.same.map(x => [x.worker, x.field, currentSmartValue(x.worker, x.field)]));
             showSmartStep('review');
@@ -4490,7 +4532,7 @@ function formatSheetDate(val) {
             const byName = new Map();
             known.forEach(w => [w.name, extra(w, 'nameEn')].map(nameKey).filter(Boolean).forEach(k => byName.set(k, [...(byName.get(k) || []), w])));
 
-            const review = { fields: [IQAMA_FIELD, ...st.chosen.map(c => c.field)], adds: [], conflicts: [], fresh: [], same: [], choices: [], fixes: [], notes: [], refused: [], hidden: [] };
+            const review = { fields: [IQAMA_FIELD, ...st.chosen.map(c => c.field)], adds: [], conflicts: [], fresh: [], same: [], choices: [], fixes: [], notes: [], refused: [], hidden: [], sponsors: [] };
             if (passportField && !review.fields.includes(passportField)) review.fields.push(passportField);
             const cellOf = (row, index) => st.edits.get(`${row.number}|${index}`) ?? row.cells[index] ?? '';
             const ask = (key, who, text, options, preset = -1) => {
@@ -4592,6 +4634,23 @@ function formatSheetDate(val) {
                     values.push({ field, value });
                 });
 
+                // الكفالة المختارة للملف أو للعامل تُقدَّم على المكتوب في الملف
+                let sponsorNow = worker?.sponsorship;
+                if (st.sponsorShown) {
+                    const written = values.find(v => v.field === SPONSOR_FIELD)?.value;
+                    const old = worker ? currentSmartValue(worker, SPONSOR_FIELD) : '';
+                    const to = st.sponsorOf.get(id) ?? st.sponsor;
+                    if (to) {
+                        values.splice(0, values.length, ...values.filter(v => v.field !== SPONSOR_FIELD));
+                        if (worker) sponsorNow = to;
+                        else values.push({ field: SPONSOR_FIELD, value: to });
+                    }
+                    const moved = !!worker && !!to && to !== old;
+                    // كما في نافذة العامل: المنقول من الكفالة الخارجية تصدر له البطاقة لأول مرة
+                    const canIssue = moved && old === EXTERNAL_SPONSOR && !worker.firstIssue && !values.some(v => v.field === FIRST_ISSUE_FIELD);
+                    review.sponsors.push({ id, worker, name: label, iqama: about.iqama, code: worker?.empId || '', old, to, written, moved, canIssue, issue: canIssue && !st.noIssue.has(id), skipped: !worker && st.skip.has(id) });
+                }
+
                 if (!worker) {
                     const name = person.name || st.names.get(id) || '';
                     return review.fresh.push({ key: id, iqama: person.iqama, passport: person.passport, name: name || `عامل بلا اسم ${person.iqama || person.passport}`, unnamed: !person.name, typedName: name,
@@ -4603,7 +4662,7 @@ function formatSheetDate(val) {
                 values.forEach(({ field, value }) => {
                     const old = currentSmartValue(worker, field);
                     if (old && sameSmartValue(field, old, value)) return review.same.push({ worker, field });
-                    if (worker.sponsorship === 'كفالة خارجية' && ['ajeerEnd', 'secCoEnd', 'cardStatus', 'firstIssue'].includes(field.key)) {
+                    if (sponsorNow === EXTERNAL_SPONSOR && ['ajeerEnd', 'secCoEnd', 'cardStatus', 'firstIssue'].includes(field.key)) {
                         return review.notes.push({ ...about, row: person.rows[0].row.number, label: field.label, value: showSmartValue(field, value), reason: 'كفالة العامل خارجية، فلا تلزمه هذه المعلومة' });
                     }
                     (old ? review.conflicts : review.adds).push({ worker, field, old, value, replace: st.replace.has(`${worker.empId || worker.id}|${field.key}`) });
@@ -4682,6 +4741,20 @@ function formatSheetDate(val) {
                         <td class="py-2 px-2.5">${p.add ? `<input type="text" dir="ltr" value="${escapeHTML(p.code)}" onchange="setSmartCode(${i}, this.value)" aria-label="الرقم الوظيفي للعامل ${escapeHTML(p.name)}" class="${input} ${p.codeError ? 'border-rose-500' : 'border-slate-300'} w-24" />
                             <span class="block mt-1 ${p.codeError ? 'text-rose-800 font-bold' : 'text-slate-600'}">${escapeHTML(p.codeError || p.codeNote)}</span>` : '—'}</td></tr>`))}</section>`;
             }
+            if (r.sponsors.length) {
+                const options = [...new Set([...sponsorships, ...r.sponsors.map(x => x.to).filter(Boolean)])];
+                const select = (value, first, attrs) => `<select ${attrs} class="${input} border-slate-300 w-full min-w-[150px] font-bold"><option value="">${first}</option>${options.map(o => `<option value="${escapeHTML(o)}" ${o === value ? 'selected' : ''}>${escapeHTML(o)}</option>`).join('')}</select>`;
+                const moved = r.sponsors.filter(x => x.moved);
+                const keepsCode = moved.filter(x => /-O$/.test(x.code) && x.to !== EXTERNAL_SPONSOR).length;
+                html += `<section class="space-y-2"><h3 class="text-sm font-extrabold text-navy-800">الكفالة: ستتغيّر لدى ${moved.length} من المسجّلين</h3>
+                    <label class="flex flex-wrap items-center gap-2 text-xs font-extrabold">الكفالة الجديدة للجميع
+                        <span class="w-60">${select(smartState.sponsor, 'دون تغيير', 'onchange="setAllSmartSponsors(this.value)"')}</span></label>
+                    ${keepsCode ? `<p class="text-xs text-slate-600">تبقى الأرقام الوظيفية المنتهية بالحرف O كما هي، وعدد أصحابها ممن ستتغيّر كفالتهم: ${keepsCode}.</p>` : ''}
+                    ${smartTable(['العامل', 'رقم الإقامة', 'المسجّل الآن', 'بعد الحفظ', 'إصدار بطاقة سكيكو لأول مرة'], r.sponsors.map((x, i) => `<tr class="${x.moved ? 'bg-amber-50' : ''}">${td(x.name, 'font-bold')}${td(x.iqama || '—')}
+                        ${x.worker ? td(x.old) : `<td class="py-2 px-2.5 text-slate-600">${x.skipped ? 'جديد، لن يُضاف' : 'عامل جديد'}</td>`}
+                        <td class="py-2 px-2.5">${select(x.to, x.worker ? 'دون تغيير' : escapeHTML(x.written || 'كفالة المؤسسة'), `onchange="setSmartSponsorOf(${i}, this.value)" aria-label="كفالة ${escapeHTML(x.name)}"`)}</td>
+                        <td class="py-2 px-2.5 text-center">${x.canIssue ? `<input type="checkbox" ${x.issue ? 'checked' : ''} onchange="setSmartIssue(${i}, this.checked)" aria-label="إصدار لأول مرة للعامل ${escapeHTML(x.name)}" class="w-4 h-4 cursor-pointer" />` : '—'}</td></tr>`))}</section>`;
+            }
             if (r.conflicts.length) {
                 html += `<section class="space-y-2"><h3 class="text-sm font-extrabold text-amber-900">قيم تختلف عن المسجّل</h3>
                     <p class="text-xs text-slate-600">تبقى القيمة المسجّلة كما هي، إلا ما تختار استبداله.${smartMove ? ' وما لا تستبدله يبقى في المعلومة القديمة.' : ''}</p>
@@ -4717,7 +4790,7 @@ function formatSheetDate(val) {
                     ${smartTable(['الصف', 'العامل'], r.refused.map(p => `<tr>${td(p.row)}${td(p.name || '—', 'font-bold')}</tr>`))}</section>`;
             }
             el('smartStepReview').innerHTML = html;
-            const count = r.adds.length + r.conflicts.filter(x => x.replace).length + r.hidden.filter(x => x.show).length;
+            const count = r.adds.length + r.conflicts.filter(x => x.replace).length + r.hidden.filter(x => x.show).length + sponsorChanges(r).length;
             const added = r.fresh.filter(p => p.add).length;
             if (smartMove) {
                 const moved = count + r.same.length;
@@ -4731,6 +4804,10 @@ function formatSheetDate(val) {
             el('smartSaveBtn').textContent = !count && !added ? 'لا يوجد ما يُحفظ'
                 : `حفظ${count ? ` ${countText(count, 'value', true)}` : ''}${added ? `${count ? '، و' : ' '}إضافة ${countText(added, 'worker', true)}` : ''}`;
         }
+
+        // تغييرات الكفالة للمسجّلين، بصيغة بقية المعلومات المحفوظة
+        const sponsorChanges = r => r.sponsors.filter(x => x.moved).flatMap(x => [{ worker: x.worker, field: SPONSOR_FIELD, old: x.old, value: x.to },
+            ...(x.issue ? [{ worker: x.worker, field: FIRST_ISSUE_FIELD, old: currentSmartValue(x.worker, FIRST_ISSUE_FIELD), value: 'true' }] : [])]);
 
         const isSwappedConflict = x => x.field.kind === 'date' && swapDayMonth(x.old) === x.value;
 
@@ -4765,6 +4842,22 @@ function formatSheetDate(val) {
 
         function setSmartShow(i, on) {
             setInSet(smartState.show, smartReview.hidden[i].worker.empId, on);
+            refreshSmartReview();
+        }
+
+        function setAllSmartSponsors(value) {
+            smartState.sponsor = value;
+            smartState.sponsorOf.clear();
+            refreshSmartReview();
+        }
+
+        function setSmartSponsorOf(i, value) {
+            smartState.sponsorOf.set(smartReview.sponsors[i].id, value);
+            refreshSmartReview();
+        }
+
+        function setSmartIssue(i, on) {
+            setInSet(smartState.noIssue, smartReview.sponsors[i].id, !on);
             refreshSmartReview();
         }
 
@@ -4813,7 +4906,8 @@ function formatSheetDate(val) {
             const r = smartReview;
             const pending = r.choices.filter(c => c.pick < 0).length;
             if (pending && !confirm(`بقيت حالات دون اختيار: ${pending}، ولن تُحفظ. هل تريد حفظ الباقي؟`)) return;
-            const saved = [...r.adds, ...r.conflicts.filter(x => x.replace)];
+            const saved = [...r.adds, ...r.conflicts.filter(x => x.replace), ...sponsorChanges(r)];
+            const movedCount = r.sponsors.filter(x => x.moved).length;
             const isCore = field => CORE_FIELDS.includes(field);
             const newWorkers = r.fresh.filter(p => p.add).map((p, i) => {
                 const w = { id: `w-${Date.now()}-${i}`, serialLetter: 'C', name: p.name, iqama: p.iqama, empId: p.code, bloodType: '', cardStatus: 'active', role: 'worker',
@@ -4822,7 +4916,7 @@ function formatSheetDate(val) {
                 if (w.sponsorship === 'كفالة خارجية') Object.assign(w, { ajeerEnd: '', secCoEnd: '', cardStatus: 'active', firstIssue: false });
                 return w;
             });
-            const summary = [saved.length ? `المعلومات المحفوظة: ${saved.length}` : '', newWorkers.length ? `العمال المضافون: ${newWorkers.length}` : ''].filter(Boolean).join('، ');
+            const summary = [saved.length ? `المعلومات المحفوظة: ${saved.length}` : '', newWorkers.length ? `العمال المضافون: ${newWorkers.length}` : '', movedCount ? `من تغيّرت كفالتهم: ${movedCount}` : ''].filter(Boolean).join('، ');
 
             const markImported = () => !smartMove && markDatesChecked([...saved.map(x => [x.worker, x.field, x.value]),
                 ...r.fresh.filter(p => p.add).flatMap(p => p.values.map(v => [{ empId: p.code, iqama: p.iqama }, v.field, v.value]))]);
