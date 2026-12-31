@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.16)</title>
+    <title>متابعة وثائق العمالة (v3.17)</title>
     <!-- لا تُحمَّل مكتبة خارجية عند الفتح. قارئ Excel يُحمَّل عند اختيار ملف للاستيراد فقط (loadExcelReader) -->
     <link rel="preconnect" href="https://wgiojybhlswfokksllqh.supabase.co" crossorigin />
     <link rel="preload" href="assets/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
@@ -28,13 +28,41 @@
         thead .col-actions { background: #f1f5f9; }
         tbody tr.bg-rose-50\/40 .col-actions { background: #fff9fa; }
         tbody tr:hover .col-actions { background: #f8fafc; }
+        /* قبل تسجيل الدخول لا يظهر إلا شاشة الدخول */
+        body.locked > :not(#gate) { display: none !important; }
+        body:not(.locked) > #gate { display: none; }
         /* خانة ناقصة في نافذة العامل عند فتحها من شاشة بيانات الموظفين */
         .needs-value { background: #fffbeb !important; border-color: #b45309 !important; }
     </style>
     <!-- التنسيق والأيقونات: يُبنى من tools/build.mjs، ويُعاد بناؤه بعد كل تعديل في هذه الصفحة -->
-    <link rel="stylesheet" href="assets/app.css?v=029e6f4d" />
+    <link rel="stylesheet" href="assets/app.css?v=db86ca9c" />
 </head>
-<body class="bg-navy-50 text-slate-800 min-h-screen flex flex-col">
+<body class="locked bg-navy-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- شاشة الدخول: لا تُحمَّل بيانات ولا يظهر شيء من البرنامج إلا بعد التحقق من الحساب -->
+    <div id="gate" class="flex-1 flex items-center justify-center p-4">
+        <main class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div class="px-6 py-5 bg-navy-600 border-b-4 border-brand-500 text-white">
+                <h1 class="text-lg font-extrabold">نظام متابعة وثائق العمالة</h1>
+                <p class="text-xs text-navy-100 mt-1">سجّل الدخول للمتابعة</p>
+            </div>
+            <div class="p-6 space-y-4">
+                <p id="gateMessage" role="alert" class="hidden px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-bold"></p>
+                <p id="gateBusy" role="status" class="text-sm font-bold text-slate-600">جارٍ التحميل...</p>
+                <button type="button" id="gateRetryBtn" onclick="checkSession()" class="hidden px-5 py-2.5 rounded-xl bg-navy-600 hover:bg-navy-700 text-white text-sm font-extrabold cursor-pointer">إعادة المحاولة</button>
+                <form id="gateForm" onsubmit="submitLogin(event)" class="hidden space-y-4">
+                    <label class="block text-xs font-bold text-slate-700">البريد الإلكتروني
+                        <input type="email" id="gateEmail" required dir="ltr" autocomplete="username" class="mt-2 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
+                    </label>
+                    <label class="block text-xs font-bold text-slate-700">كلمة المرور
+                        <input type="password" id="gatePassword" required dir="ltr" autocomplete="current-password" class="mt-2 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
+                    </label>
+                    <button type="submit" id="gateLoginBtn" class="w-full px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-sm font-extrabold cursor-pointer">تسجيل الدخول</button>
+                    <p class="text-xs text-slate-500">يُنشئ مدير النظام الحسابات. إن لم يكن لديك حساب فاطلبه منه.</p>
+                </form>
+            </div>
+        </main>
+    </div>
 
     <!-- الشريط العلوي -->
     <header class="bg-navy-600 border-b-4 border-brand-500 text-white shadow-md sticky top-0 z-30">
@@ -46,7 +74,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.16</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.17</span>
                     </div>
                     <p class="text-xs text-navy-100">الإقامة وعقد أجير وبطاقة سكيكو والعمالة المشاركة</p>
                 </div>
@@ -82,6 +110,11 @@
                 <button type="button" id="mainAddWorkerBtn" onclick="openModal()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 border border-white/25 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition cursor-pointer">
                     <i class="fa-solid fa-plus"></i>
                     <span>إضافة عامل</span>
+                </button>
+
+                <button type="button" id="logoutBtn" onclick="logoutTeamsDb()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>تسجيل الخروج</span>
                 </button>
             </div>
         </div>
@@ -1101,17 +1134,6 @@ function formatSheetDate(val) {
             <div class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
                 <p id="teamsDbMessage" role="alert" class="hidden px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-bold"></p>
 
-                <form id="teamsDbLogin" onsubmit="submitTeamsDbLogin(event)" class="hidden space-y-3">
-                    <p class="text-sm text-slate-600">سجّل الدخول بحسابك في نظام الفرق. يعمل هنا حساب المدير وحساب مسؤول الوثائق.</p>
-                    <label class="block text-xs font-bold text-slate-700">البريد الإلكتروني
-                        <input type="email" id="teamsDbEmail" required dir="ltr" autocomplete="username" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
-                    </label>
-                    <label class="block text-xs font-bold text-slate-700">كلمة المرور
-                        <input type="password" id="teamsDbPassword" required dir="ltr" autocomplete="current-password" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-600 focus:outline-none" />
-                    </label>
-                    <button type="submit" id="teamsDbLoginBtn" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-sm font-extrabold cursor-pointer">دخول</button>
-                </form>
-
                 <div id="teamsDbImportBox" class="hidden bg-navy-50/70 border border-navy-200 rounded-xl p-4 space-y-2.5">
                     <h3 class="text-sm font-extrabold text-navy-950">نقل بيانات Google Sheets إلى القاعدة</h3>
                     <p class="text-xs text-slate-600">يقرأ البرنامج الجدول المربوط بهذا المتصفح، ثم يعرض تقريرًا بما سيحدث لكل عامل. لا يُحفظ شيء إلا بعد تأكيدك، ويبقى جدول Google كما هو.</p>
@@ -1142,7 +1164,6 @@ function formatSheetDate(val) {
 
                 <div id="teamsDbActions" class="hidden pt-3 border-t border-slate-200 flex flex-wrap items-center gap-2">
                     <button type="button" id="teamsDbStartBtn" onclick="startTeamsDb()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold cursor-pointer">بدء العمل على القاعدة</button>
-                    <button type="button" onclick="logoutTeamsDb()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold cursor-pointer">تسجيل الخروج</button>
                 </div>
                 <button type="button" id="teamsDbLeaveBtn" onclick="leaveTeamsDb()" class="hidden text-xs font-bold text-slate-500 hover:underline cursor-pointer">العودة إلى البيانات السابقة في هذا المتصفح</button>
             </div>
@@ -1638,7 +1659,8 @@ function formatSheetDate(val) {
         const DB_WORKER_FIELDS = ['name', 'iqama', 'serialLetter', 'role', 'sponsorship', 'firstIssue', 'iqamaEnd', 'ajeerEnd', 'secCoEnd', 'driveUrl', 'notes', 'bloodType', 'cardStatus'];
 
         // true: البيانات من القاعدة. false: المتصفح وGoogle Sheets كما في الإصدارات السابقة
-        const dbMode = localStorage.getItem(DATA_SOURCE_KEY) === 'teams';
+        // تتغيّر مرة واحدة فقط: عند الدخول من متصفح ليست فيه بيانات سابقة (openProgram)
+        let dbMode = localStorage.getItem(DATA_SOURCE_KEY) === 'teams';
         // تُحفظ الجلسة في هذا التبويب فقط، وتُحذف عند إغلاقه
         let dbSession = JSON.parse(sessionStorage.getItem(DB_SESSION_KEY) || 'null');
         let dbInfo = null;
@@ -1655,7 +1677,7 @@ function formatSheetDate(val) {
         const copyOf = value => JSON.parse(JSON.stringify(value));
 
         function setDbSession(s) {
-            dbSession = s && { access_token: s.access_token, refresh_token: s.refresh_token };
+            dbSession = s && { access_token: s.access_token, refresh_token: s.refresh_token, userId: s.user?.id, email: s.user?.email };
             if (dbSession) sessionStorage.setItem(DB_SESSION_KEY, JSON.stringify(dbSession));
             else sessionStorage.removeItem(DB_SESSION_KEY);
         }
@@ -1869,76 +1891,131 @@ function formatSheetDate(val) {
         }
 
         function renderTeamsDbModal() {
-            const signedIn = !!(dbSession && dbInfo);
             const show = (id, on) => el(id).classList.toggle('hidden', !on);
-            show('teamsDbLogin', !signedIn);
-            show('teamsDbImportBox', signedIn && dbInfo.isManager);
-            show('teamsDbUndoBtn', signedIn && dbInfo.isManager && dbCanDelete && !!dbInfo.lastImport);
-            show('teamsDbReport', signedIn && !!sheetImport);
-            show('teamsDbTestBox', signedIn && dbInfo.isManager && dbCanDelete);
-            show('teamsDbActions', signedIn);
-            const last = signedIn && dbMode && dbExtra?.lastImport;
+            show('teamsDbImportBox', dbInfo.isManager);
+            show('teamsDbUndoBtn', dbInfo.isManager && dbCanDelete && !!dbInfo.lastImport);
+            show('teamsDbReport', !!sheetImport);
+            show('teamsDbTestBox', dbInfo.isManager && dbCanDelete);
+            show('teamsDbActions', !dbMode);
+            const last = dbMode && dbExtra?.lastImport;
             show('smartUndoBox', !!last);
-            renderCustomFields(signedIn && dbMode);
+            renderCustomFields(dbMode);
             if (last) el('smartUndoInfo').textContent = `المصدر: ${last.source}، التاريخ: ${last.at.slice(0, 10)}، عدد من تغيّرت بياناتهم: ${last.workers}`;
-            show('teamsDbStartBtn', !dbMode);
-            show('teamsDbLeaveBtn', dbMode);
-            show('teamsDbCloseBtn', !dbMode || !!dbSaved);
-            el('teamsDbStatus').textContent = !signedIn ? 'سجلات العمال مشتركة بين برنامج الوثائق ونظام الفرق'
-                : dbMode ? 'البرنامج يعمل على القاعدة المشتركة' : 'تم الدخول. ما زال البرنامج يعمل على بيانات هذا المتصفح';
+            show('teamsDbLeaveBtn', dbMode && hasOwnLocalData());
+            el('teamsDbStatus').textContent = dbMode ? 'البرنامج يعمل على القاعدة المشتركة' : 'ما زال البرنامج يعمل على بيانات هذا المتصفح';
         }
 
-        async function openTeamsDbModal(message = '') {
+        function openTeamsDbModal(message = '') {
+            if (!dbSession) return lockProgram(message);
             showDbMessage(message);
             el('teamsDbModal').classList.remove('hidden');
             renderTeamsDbModal();
-            if (dbMode && dbSession && dbSaved) loadDbExtra().then(renderTeamsDbModal);
-            if (dbSession && !dbInfo) {
-                try {
-                    const data = await loadDocuments();
-                    dbInfo = { isManager: data.isManager, lastImport: data.lastImport };
-                } catch (err) {
-                    if (err.kind !== 'network') setDbSession(null);
-                    showDbMessage(err.message);
-                }
-                renderTeamsDbModal();
-            }
+            if (dbMode && dbSaved) loadDbExtra().then(renderTeamsDbModal);
         }
 
         function closeTeamsDbModal() {
             el('teamsDbModal').classList.add('hidden');
         }
 
-        async function submitTeamsDbLogin(e) {
-            e.preventDefault();
-            const btn = el('teamsDbLoginBtn');
-            btn.disabled = true;
-            showDbMessage('');
+        // ===== شاشة الدخول =====
+        let programUser = null; // من فُتح له البرنامج في هذه الصفحة
+
+        // view: busy | form | retry
+        function showGate(view, message = '') {
+            const wasForm = document.body.classList.contains('locked') && !el('gateForm').classList.contains('hidden');
+            document.body.classList.add('locked');
+            el('gateMessage').textContent = message;
+            el('gateMessage').classList.toggle('hidden', !message);
+            el('gateBusy').classList.toggle('hidden', view !== 'busy');
+            el('gateRetryBtn').classList.toggle('hidden', view !== 'retry');
+            el('gateForm').classList.toggle('hidden', view !== 'form');
+            if (view === 'form' && !wasForm) el('gateEmail').focus();
+        }
+
+        // انتهت الجلسة أثناء العمل: يُخفى البرنامج، وتبقى التعديلات غير المحفوظة في الصفحة حتى يعود المستخدم
+        function lockProgram(message) {
+            showGate('form', message);
+        }
+
+        // يتحقق من أن القاعدة تقبل هذا الحساب، ثم يفتح البرنامج
+        async function checkSession() {
+            showGate('busy');
             try {
-                const status = await dbSignIn('password', { email: el('teamsDbEmail').value.trim(), password: el('teamsDbPassword').value });
-                if (status !== 200) {
-                    throw new Error(status === 400 ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : `تسجيل الدخول غير متاح حاليًا (${status}).`);
-                }
-                el('teamsDbPassword').value = '';
-                const data = await loadDocuments();
-                dbInfo = { isManager: data.isManager, lastImport: data.lastImport };
-                if (dbMode) {
-                    // تعديل ينتظر الحفظ منذ انتهاء الجلسة يُحفظ أولًا
-                    if (getDbChanges()) {
-                        closeTeamsDbModal();
-                        await saveToDb();
-                    } else {
-                        applyDbData(data);
-                        setDbBadge('متصل بالقاعدة ✓');
-                        closeTeamsDbModal();
-                    }
+                await openProgram(await loadDocuments());
+            } catch (err) {
+                if (err.kind === 'network') return showGate('retry', err.message);
+                setDbSession(null);
+                showGate('form', /^لا يملك هذا الحساب/.test(err.message)
+                    ? 'ليست لهذا الحساب صلاحية في هذا البرنامج. اطلب من مدير النظام إضافة صلاحية «مسؤول الوثائق» أو «مدير» إلى حسابك.' : err.message);
+            }
+        }
+
+        async function submitLogin(e) {
+            e.preventDefault();
+            const btn = el('gateLoginBtn');
+            btn.disabled = true;
+            try {
+                const status = await dbSignIn('password', { email: el('gateEmail').value.trim(), password: el('gatePassword').value });
+                if (status === 200) {
+                    el('gatePassword').value = '';
+                    await checkSession();
+                } else {
+                    showGate('form', status === 400 ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+                        : status === 429 ? 'محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.' : `تسجيل الدخول غير متاح حاليًا (${status}).`);
                 }
             } catch (err) {
-                if (!dbInfo) setDbSession(null);
-                showDbMessage(err.message);
+                showGate('form', err.message);
             }
             btn.disabled = false;
-            renderTeamsDbModal();
+        }
+
+        // هل في هذا المتصفح بيانات للمستخدم، غير الأمثلة المدمجة؟ عند الشك تُعد موجودة
+        function hasOwnLocalData() {
+            if (localStorage.getItem(SHEETS_URL_KEY) || localStorage.getItem(PENDING_KEY)) return true;
+            try {
+                return [STORAGE_KEY, SHARED_WORKERS_KEY].some(key => (JSON.parse(localStorage.getItem(key)) || []).some(w => !isBuiltInSample(w)));
+            } catch (err) {
+                return true;
+            }
+        }
+
+        async function openProgram(data) {
+            // حساب آخر بعد انتهاء الجلسة: تُعاد الصفحة من أولها، فلا يرى ما حُمّل لصلاحية غيره
+            if (programUser && programUser !== dbSession.userId) {
+                if (!hasUnsavedDbChanges()) return location.reload();
+                setDbSession(null);
+                return showGate('form', 'في الصفحة تعديل لم يُحفظ من حساب آخر. سجّل الدخول بالحساب السابق لحفظه، أو أعد تحميل الصفحة للاستغناء عنه.');
+            }
+            const started = !!programUser;
+            programUser = dbSession.userId || 'unknown';
+            dbInfo = { isManager: data.isManager, lastImport: data.lastImport };
+            el('logoutBtn').title = dbSession.email || '';
+            if (!started && !dbMode && !hasOwnLocalData()) {
+                localStorage.setItem(DATA_SOURCE_KEY, 'teams');
+                dbMode = true;
+            }
+            document.body.classList.remove('locked');
+            if (!started) startProgram();
+            if (!dbMode) return;
+            // تعديل ينتظر الحفظ منذ انتهاء الجلسة يُحفظ أولًا
+            if (getDbChanges()) return saveToDb();
+            applyDbData(data);
+            setDbBadge('متصل بالقاعدة ✓');
+        }
+
+        function startProgram() {
+            if (dbMode) {
+                // رابط الجدول لازم لإعادة النقل فقط
+                sheetsWebAppUrl = localStorage.getItem(SHEETS_URL_KEY) || '';
+                setupTeamsDb();
+                return;
+            }
+            loadState();
+            workers = deduplicateWorkersList(workers).workers;
+            saveState(true);
+            renderApp();
+            renderSharedWorkersPage();
+            if (sheetsWebAppUrl) syncFromGoogleSheets(false);
         }
 
         function hasUnsavedDbChanges() {
@@ -1946,9 +2023,9 @@ function formatSheetDate(val) {
         }
 
         function logoutTeamsDb() {
-            if (hasUnsavedDbChanges()) return showDbMessage('هناك تعديل لم يُحفظ بعد. انتظر حفظه ثم سجّل الخروج.');
+            if (hasUnsavedDbChanges()) return showToast('هناك تعديل لم يُحفظ بعد. انتظر حفظه ثم سجّل الخروج.', 6000);
             if (dbSession) {
-                fetch(`${TEAMS_DB_URL}/auth/v1/logout`, { method: 'POST', keepalive: true, headers: { apikey: TEAMS_DB_KEY, Authorization: `Bearer ${dbSession.access_token}` } }).catch(() => {});
+                fetch(`${TEAMS_DB_URL}/auth/v1/logout?scope=local`, { method: 'POST', keepalive: true, headers: { apikey: TEAMS_DB_KEY, Authorization: `Bearer ${dbSession.access_token}` } }).catch(() => {});
             }
             setDbSession(null);
             location.reload();
@@ -2284,9 +2361,6 @@ function formatSheetDate(val) {
             document.addEventListener('visibilitychange', () => {
                 if (!document.hidden && dbSession && dbSaved && Date.now() - dbLoadedAt > 60000) refreshFromDb();
             });
-            setDbBadge('سجّل الدخول');
-            if (dbSession) refreshFromDb();
-            else openTeamsDbModal();
         }
 
         // ==========================================
@@ -5209,8 +5283,8 @@ function formatSheetDate(val) {
         }
 
         function renderEmployeesPage() {
-            const notice = !dbMode ? 'يعمل البرنامج الآن على بيانات هذا المتصفح. لعرض الجوال والجنسية ورقم الجواز افتح «قاعدة نظام الفرق» وسجّل الدخول.'
-                : !dbSaved ? 'سجّل الدخول من «قاعدة نظام الفرق» لعرض الموظفين.'
+            const notice = !dbMode ? 'يعمل البرنامج الآن على بيانات هذا المتصفح. لعرض الجوال والجنسية ورقم الجواز افتح «قاعدة نظام الفرق» وابدأ العمل على القاعدة.'
+                : !dbSaved ? 'تعذّر تحميل الموظفين من القاعدة. اضغط «تحديث».'
                 : employeeLoading && !employeeExtra ? 'جارٍ تحميل بقية البيانات...'
                 : !employeeLoading && dbExtraProblem ? `تعذّر تحميل الجنسية ورقم الجواز وبقية البيانات الإضافية. ${dbExtraProblem}` : '';
             el('empNotice').textContent = notice;
@@ -5757,26 +5831,8 @@ function formatSheetDate(val) {
         }
 
         document.addEventListener('DOMContentLoaded', () => {
-            try {
-                if (dbMode) {
-                    // رابط الجدول لازم لإعادة النقل فقط
-                    sheetsWebAppUrl = localStorage.getItem(SHEETS_URL_KEY) || '';
-                    renderApp();
-                    renderSharedWorkersPage();
-                    setupTeamsDb();
-                    return;
-                }
-                loadState();
-                workers = deduplicateWorkersList(workers).workers;
-                saveState(true);
-                renderApp();
-                renderSharedWorkersPage();
-                if (sheetsWebAppUrl) {
-                    syncFromGoogleSheets(false);
-                }
-            } catch (err) {
-                console.error('Initialization error:', err);
-            }
+            if (dbSession) checkSession();
+            else showGate('form');
         });
     </script>
 </body>
