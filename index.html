@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>متابعة وثائق العمالة (v3.15)</title>
+    <title>متابعة وثائق العمالة (v3.16)</title>
     <!-- لا تُحمَّل مكتبة خارجية عند الفتح. قارئ Excel يُحمَّل عند اختيار ملف للاستيراد فقط (loadExcelReader) -->
     <link rel="preconnect" href="https://wgiojybhlswfokksllqh.supabase.co" crossorigin />
     <link rel="preload" href="assets/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin />
@@ -46,7 +46,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight">نظام متابعة وثائق العمالة</h1>
-                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.15</span>
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/25 text-[10px] font-mono text-white">v3.16</span>
                     </div>
                     <p class="text-xs text-navy-100">الإقامة وعقد أجير وبطاقة سكيكو والعمالة المشاركة</p>
                 </div>
@@ -1642,6 +1642,7 @@ function formatSheetDate(val) {
         // تُحفظ الجلسة في هذا التبويب فقط، وتُحذف عند إغلاقه
         let dbSession = JSON.parse(sessionStorage.getItem(DB_SESSION_KEY) || 'null');
         let dbInfo = null;
+        let dbCanDelete = true; // «مدير اطلاع وتعديل» لا يحذف، والقاعدة نفسها ترفض الحذف منه
         let dbSaved = null; // آخر نسخة معروفة من القاعدة، تُقارن بها التعديلات
         let dbLoadedAt = 0;
         let dbSaving = false;
@@ -1714,6 +1715,13 @@ function formatSheetDate(val) {
             // نص الخطأ يحدد السبب. وأخطاء الفئة 22 قد تحمل قيمة من بيانات العمال، فيُعرض رمزها وحده
             const cause = [problem.code, /^22/.test(problem.code || '') ? '' : problem.message].filter(Boolean).join(': ').slice(0, 200);
             throw new DbError(`حدثت مشكلة في القاعدة (${res.status}). ${cause ? `رمز الخطأ: \u2066${cause}\u2069.` : ''}`, res.status >= 500 || res.status === 429 ? 'network' : 'rejected');
+        }
+
+        async function loadDocuments() {
+            const data = await dbCall('documents_load');
+            // قبل تشغيل staff_editor_v1.0.sql لا يوجد هذا الأمر، ولا هذا الدور
+            dbCanDelete = await dbCall('can_delete').catch(() => true) !== false;
+            return data;
         }
 
         function currentDbSettings() {
@@ -1842,7 +1850,7 @@ function formatSheetDate(val) {
                 return;
             }
             try {
-                const data = await dbCall('documents_load');
+                const data = await loadDocuments();
                 if (!discard && (dbSaving || isEditing() || getDbChanges())) return;
                 applyDbData(data);
                 setDbBadge('متصل بالقاعدة ✓');
@@ -1865,9 +1873,9 @@ function formatSheetDate(val) {
             const show = (id, on) => el(id).classList.toggle('hidden', !on);
             show('teamsDbLogin', !signedIn);
             show('teamsDbImportBox', signedIn && dbInfo.isManager);
-            show('teamsDbUndoBtn', signedIn && dbInfo.isManager && !!dbInfo.lastImport);
+            show('teamsDbUndoBtn', signedIn && dbInfo.isManager && dbCanDelete && !!dbInfo.lastImport);
             show('teamsDbReport', signedIn && !!sheetImport);
-            show('teamsDbTestBox', signedIn && dbInfo.isManager);
+            show('teamsDbTestBox', signedIn && dbInfo.isManager && dbCanDelete);
             show('teamsDbActions', signedIn);
             const last = signedIn && dbMode && dbExtra?.lastImport;
             show('smartUndoBox', !!last);
@@ -1887,7 +1895,7 @@ function formatSheetDate(val) {
             if (dbMode && dbSession && dbSaved) loadDbExtra().then(renderTeamsDbModal);
             if (dbSession && !dbInfo) {
                 try {
-                    const data = await dbCall('documents_load');
+                    const data = await loadDocuments();
                     dbInfo = { isManager: data.isManager, lastImport: data.lastImport };
                 } catch (err) {
                     if (err.kind !== 'network') setDbSession(null);
@@ -1912,7 +1920,7 @@ function formatSheetDate(val) {
                     throw new Error(status === 400 ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : `تسجيل الدخول غير متاح حاليًا (${status}).`);
                 }
                 el('teamsDbPassword').value = '';
-                const data = await dbCall('documents_load');
+                const data = await loadDocuments();
                 dbInfo = { isManager: data.isManager, lastImport: data.lastImport };
                 if (dbMode) {
                     // تعديل ينتظر الحفظ منذ انتهاء الجلسة يُحفظ أولًا
@@ -3880,7 +3888,7 @@ function formatSheetDate(val) {
             const last = dbExtra?.lastImport;
             if (!last) return;
             if (hasUnsavedDbChanges()) return showDbMessage('هناك تعديل لم يُحفظ بعد. انتظر حفظه أولًا.');
-            if (!confirm(`ستعود القيم التي غيّرتها العملية «${last.source}» إلى ما كانت عليه. ما عُدّل بعده يبقى كما هو. ومن أضافته من العمال يُحذف، إلا من عُدّل أو استُخدم في نظام الفرق بعد ذلك. هل تريد المتابعة؟`)) return;
+            if (!confirm(`ستعود القيم التي غيّرتها العملية «${last.source}» إلى ما كانت عليه. ما عُدّل بعده يبقى كما هو. ${dbCanDelete ? 'ومن أضافته من العمال يُحذف، إلا من عُدّل أو استُخدم في نظام الفرق بعد ذلك.' : 'وإن كانت قد أضافت عمالًا فلن يتم التراجع، لأن صلاحية حسابك لا تشمل الحذف.'} هل تريد المتابعة؟`)) return;
             const btn = el('smartUndoBtn');
             btn.disabled = true;
             showDbMessage('');
@@ -5441,9 +5449,9 @@ function formatSheetDate(val) {
                                 <button type="button" onclick="openSharedModal('${sw.id}')" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer" title="تعديل">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
-                                <button type="button" onclick="deleteSharedWorker('${sw.id}')" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer" title="حذف">
+                                ${dbMode && !dbCanDelete ? '' : `<button type="button" onclick="deleteSharedWorker('${sw.id}')" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer" title="حذف">
                                     <i class="fa-solid fa-trash"></i>
-                                </button>
+                                </button>`}
                             </div>
                         </td>
                     </tr>
